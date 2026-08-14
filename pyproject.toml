@@ -1,0 +1,47 @@
+[project]
+name = "backend"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi[standard]>=0.136.1",
+    "httpx>=0.28.1",
+    "nextocr-python>=0.1.1",
+    "numpy>=1.26.0",
+    "opencv-python-headless>=4.9.0",
+    "pydantic>=2.13.4",
+    "pydantic-settings>=2.14.1",
+    "python-multipart>=0.0.29",
+    "pytesseract>=0.3.10",
+    "torch",
+    "torchvision",
+    "ultralytics>=8.3.0",
+]
+
+# Pin PyTorch to the CPU-only wheel so the backend stays lightweight and
+# matches its "CPU-only, 1 GB RAM friendly" design (no NVIDIA CUDA libs).
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchvision = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.11.0",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W"]
