@@ -4,4 +4,7 @@
 .pytest_cache
 storage/
 model/
+runs/
+__pycache__/
+*.pyc
 receipt_invoice_ocr_survey_report.md

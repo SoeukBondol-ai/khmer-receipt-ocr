@@ -1,17 +1,23 @@
-"""Unified receipt analyzer: YOLO detection → crop → OCR → structured fields.
+"""Unified receipt analyzer: YOLO detection → crop OCR → structured fields.
 
-The trained YOLOv11 model (``model/best.pt``) detects the six receipt fields
-directly, so there is no need for the old hardcoded regex extraction. This
-module runs inference, crops each detected box, OCRs the crop, and assembles
-a clean ``ReceiptAnalysisResponse`` in a single pass.
+Orchestrates the whole pipeline in one pass:
+
+    YOLO detects the 7 receipt fields (labels.py)
+    → each box is OCR'd via OcrEngine, with a retry pass (ocr.py)
+    → amounts (amounts.py) and dates (dates.py) normalize the raw text
+    → line items are clustered into rows and totals are cross-validated
+    → a clean ``ReceiptAnalysisResponse`` comes out
+
+Nothing here knows how OCR or money parsing work — those live in their own
+modules so they can be tested and improved independently.
 """
 
 from __future__ import annotations
 
 import re
-import shutil
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 
 from app.schemas.receipt import (
@@ -19,51 +25,25 @@ from app.schemas.receipt import (
     ReceiptDetection,
     ReceiptField,
     ReceiptLineItem,
+    ReceiptTotals,
 )
-
-# The exact six classes produced by the trained model.
-FIELD_CLASSES = {
-    0: "InvoiceNumber",
-    1: "Item",
-    2: "LineItem",
-    3: "Price",
-    4: "Quantity",
-    5: "TotalValue",
-}
-
-# Classes that belong to the line-item table region (everything else is a
-# top-level field: InvoiceNumber / TotalValue).
-LINE_ITEM_CLASSES = {"Item", "LineItem", "Price", "Quantity"}
-
-# Padding (px) added around each crop before OCR so glyph edges aren't clipped.
-CROP_PADDING = 8
-
-# A date/time-looking value (e.g. "20/03/2019 13.08") should not win the
-# InvoiceNumber slot when a real alphanumeric number is also detected.
-_DATE_LIKE_RE = re.compile(r"\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4}")
-
-# Currency prefixes to strip when validating that OCR text is a money amount.
-_CURRENCY_PREFIX_RE = re.compile(r"^\s*(?:KHR|Riel|USD|៛|\$|Rp)\s*", re.IGNORECASE)
-
-
-def _looks_like_amount(text: str) -> bool:
-    """True when text is a money amount (e.g. '4,000', 'KHR 96.000', '1.95').
-
-    Rejects values with non-currency letters such as '1 ចានគូច' (a unit, not
-    a price).
-    """
-    stripped = _CURRENCY_PREFIX_RE.sub("", (text or "").strip())
-    if not stripped:
-        return False
-    return stripped.replace(",", "").replace(".", "").isdigit()
+from app.services.amounts import (
+    DEFAULT_TOLERANCE,
+    looks_like_amount,
+    parse_amount,
+    parse_quantity,
+    validate_totals,
+)
+from app.services.dates import date_iso, is_date_like
+from app.services.imaging import blank_image, jpeg_bytes
+from app.services.labels import FIELD_CLASSES, LINE_ITEM_CLASSES
+from app.services.ocr import OcrEngine
+from app.services.preprocess import preprocess as preprocess_image
+from app.services.training import TrainingCollector
 
 
 class ReceiptAnalyzer:
-    """Loads YOLO lazily, runs detection + crop OCR, returns structured fields.
-
-    OCR backend is chosen automatically: NextSpell (Kiri cloud) when
-    credentials are configured, otherwise local Tesseract.
-    """
+    """Loads YOLO lazily and turns a receipt image into structured data."""
 
     def __init__(
         self,
@@ -73,16 +53,30 @@ class ReceiptAnalyzer:
         nextspell_secret_key: str = "",
         tesseract_lang: str = "khm+eng",
         tesseract_cmd: str = "tesseract",
+        preprocess: bool = True,
+        training_dir: Path | str = "storage/training",
+        training_enabled: bool = True,
+        low_conf_threshold: float = 0.6,
     ) -> None:
         self.model_path = Path(model_path)
         self.confidence_threshold = confidence_threshold
-        self.nextspell_username = nextspell_username
-        self.nextspell_secret_key = nextspell_secret_key
-        self.tesseract_lang = tesseract_lang
-        self.tesseract_cmd = tesseract_cmd
+        self.preprocess = preprocess
+        self.training = (
+            TrainingCollector(
+                root=training_dir,
+                enabled=training_enabled,
+                low_conf_threshold=low_conf_threshold,
+            )
+            if training_enabled
+            else None
+        )
+        self.ocr = OcrEngine(
+            nextspell_username=nextspell_username,
+            nextspell_secret_key=nextspell_secret_key,
+            tesseract_lang=tesseract_lang,
+            tesseract_cmd=tesseract_cmd,
+        )
         self._model = None
-        self._nextspell_client = None
-        self._tesseract_ok: bool | None = None
 
     # -- model ----------------------------------------------------------------
     @property
@@ -94,167 +88,131 @@ class ReceiptAnalyzer:
             if not self.model_path.exists():
                 raise FileNotFoundError(
                     f"YOLO model not found at {self.model_path.absolute()}. "
-                    "Set YOLO_MODEL_PATH in .env to your best.pt."
+                    "Set YOLO_MODEL_PATH in .env to your V3 weights file."
                 )
             self._model = YOLO(str(self.model_path))
         return self._model
 
-    # -- OCR backend ----------------------------------------------------------
-    @property
-    def _use_nextspell(self) -> bool:
-        return bool(self.nextspell_username and self.nextspell_secret_key)
-
-    @property
-    def nextspell_client(self):
-        if self._nextspell_client is None:
-            from nextocr import NextOCRClient
-
-            self._nextspell_client = NextOCRClient(
-                username=self.nextspell_username,
-                secretkey=self.nextspell_secret_key,
-            )
-        return self._nextspell_client
-
+    # -- OCR (delegated) ------------------------------------------------------
     def ocr_available(self) -> bool:
-        if self._use_nextspell:
-            return True
-        if self._tesseract_ok is None:
-            self._tesseract_ok = shutil.which(self.tesseract_cmd) is not None
-        return self._tesseract_ok
+        return self.ocr.available
 
     def active_ocr_backend(self) -> str:
-        if self._use_nextspell:
-            return "nextspell"
-        return "tesseract" if self.ocr_available() else "none"
+        return self.ocr.backend_name
 
     # -- main -----------------------------------------------------------------
-    def analyze(self, image_path: Path | str) -> ReceiptAnalysisResponse:
+    def analyze(
+        self, image_path: Path | str, *, receipt_id: str | None = None
+    ) -> ReceiptAnalysisResponse:
+        """Analyze a receipt image and return the structured response."""
+        response, _ = self._analyze_parts(image_path, receipt_id=receipt_id)
+        return response
+
+    def analyze_with_artifacts(
+        self, image_path: Path | str, *, receipt_id: str | None = None
+    ) -> tuple[ReceiptAnalysisResponse, bytes]:
+        """Analyze and also return the annotated image as JPEG bytes.
+
+        Used by the API when bucket storage is enabled, so the annotated image
+        can be persisted next to the result JSON under the same receipt_id.
+        """
+        response, annotated = self._analyze_parts(
+            image_path, receipt_id=receipt_id
+        )
+        return response, jpeg_bytes(annotated)
+
+    def _analyze_parts(
+        self, image_path: Path | str, *, receipt_id: str | None = None
+    ) -> tuple[ReceiptAnalysisResponse, np.ndarray]:
         image_path = Path(image_path)
         image = self._load_image(image_path)
+        if self.preprocess:
+            # Deskew/upscale/contrast before inference so the model sees clean
+            # text; crops for OCR come from the same processed image.
+            image, _ = preprocess_image(image)
         width, height = image.size
 
-        detections = self._detect(image_path, image)
+        detections, annotated = self._detect(image)
 
         invoice_number = self._pick_invoice_number(detections)
         total_value = self._pick_field(detections, "TotalValue")
+        date, date_iso_value = self._pick_date(detections)
+        merchant_name = self._pick_field(detections, "MerchantName")
         line_items = self._build_line_items(detections)
+        totals = self._compute_totals(total_value, line_items)
 
-        return ReceiptAnalysisResponse(
-            invoice_number=invoice_number,
-            total_value=total_value,
-            line_items=line_items,
-            detections=detections,
-            image_width=width,
-            image_height=height,
-            ocr_available=self.ocr_available(),
-            ocr_backend=self.active_ocr_backend(),
+        if self.training is not None:
+            self.training.record(
+                image,
+                detections,
+                totals,
+                receipt_id or "",
+                ocr_available=self.ocr_available(),
+            )
+
+        return (
+            ReceiptAnalysisResponse(
+                date=date,
+                date_iso=date_iso_value,
+                merchant_name=merchant_name,
+                invoice_number=invoice_number,
+                total_value=total_value,
+                line_items=line_items,
+                totals=totals,
+                detections=detections,
+                image_width=width,
+                image_height=height,
+                ocr_available=self.ocr_available(),
+                ocr_backend=self.active_ocr_backend(),
+            ),
+            annotated,
         )
 
-    # -- internals ------------------------------------------------------------
+    # -- detection + OCR ------------------------------------------------------
     def _load_image(self, image_path: Path) -> Image.Image:
         return Image.open(image_path).convert("RGB")
 
     def _detect(
-        self, image_path: Path, image: Image.Image
-    ) -> list[ReceiptDetection]:
-        results = self.model(str(image_path), conf=self.confidence_threshold)
+        self, image: Image.Image
+    ) -> tuple[list[ReceiptDetection], np.ndarray]:
+        results = self.model(image, conf=self.confidence_threshold)
         if not results:
-            return []
+            return [], blank_image(image.width, image.height)
 
         result = results[0]
+        annotated = result.plot()  # RGB copy with boxes + labels drawn
         if result.boxes is None or len(result.boxes) == 0:
-            return []
+            return [], annotated
 
-        boxes: list[tuple[str, int, float, list[float]]] = []
-        for box in result.boxes:
-            class_id = int(box.cls[0])
-            class_name = result.names.get(
-                class_id, FIELD_CLASSES.get(class_id, "unknown")
+        boxes = [
+            (
+                result.names.get(class_id, FIELD_CLASSES.get(class_id, "unknown")),
+                class_id,
+                float(box.conf[0]),
+                [round(float(v), 1) for v in box.xyxy[0].tolist()],
             )
-            xyxy = [round(float(v), 1) for v in box.xyxy[0].tolist()]
-            confidence = float(box.conf[0])
-            boxes.append((class_name, class_id, confidence, xyxy))
-
-        # OCR each crop. Parallelize when using the cloud backend (NextSpell)
-        # since it is network-bound.
-        if self.ocr_available():
-            from concurrent.futures import ThreadPoolExecutor
-
-            with ThreadPoolExecutor(max_workers=6) as pool:
-                texts = list(
-                    pool.map(lambda box: self._ocr_crop(image, box[3]), boxes)
-                )
-        else:
-            texts = [None] * len(boxes)
-
-        return [
-            ReceiptDetection(
-                class_name=class_name,
-                class_id=class_id,
-                confidence=confidence,
-                bbox=bbox,
-                text=text,
-            )
-            for (class_name, class_id, confidence, bbox), text in zip(boxes, texts)
+            for box in result.boxes
+            for class_id in [int(box.cls[0])]
         ]
+        texts = self.ocr.read_regions(image, [b[3] for b in boxes])
 
-    def _ocr_crop(self, image: Image.Image, xyxy: list[float]) -> str | None:
-        if not self.ocr_available():
-            return None
+        return (
+            [
+                ReceiptDetection(
+                    class_name=class_name,
+                    class_id=class_id,
+                    confidence=confidence,
+                    bbox=bbox,
+                    text=text,
+                )
+                for (class_name, class_id, confidence, bbox), text in zip(
+                    boxes, texts
+                )
+            ],
+            annotated,
+        )
 
-        crop = self._prepare_crop(image, xyxy)
-        if crop is None:
-            return None
-
-        if self._use_nextspell:
-            return self._ocr_nextspell(crop)
-        return self._ocr_tesseract(crop)
-
-    def _prepare_crop(
-        self, image: Image.Image, xyxy: list[float]
-    ) -> Image.Image | None:
-        x1, y1, x2, y2 = (int(v) for v in xyxy)
-        x1 = max(0, x1 - CROP_PADDING)
-        y1 = max(0, y1 - CROP_PADDING)
-        x2 = min(image.width, x2 + CROP_PADDING)
-        y2 = min(image.height, y2 + CROP_PADDING)
-        if x2 <= x1 or y2 <= y1:
-            return None
-
-        crop = image.crop((x1, y1, x2, y2))
-
-        # Upscale small crops — OCR engines struggle with tiny text.
-        if crop.width < 120 or crop.height < 36:
-            scale = 3
-            crop = crop.resize((crop.width * scale, crop.height * scale), Image.LANCZOS)
-        return crop
-
-    def _ocr_nextspell(self, crop: Image.Image) -> str | None:
-        import io
-
-        buf = io.BytesIO()
-        crop.save(buf, format="PNG")
-        try:
-            text = self.nextspell_client.ocr_bytes(
-                buf.getvalue(), filename="crop.png"
-            )
-        except Exception:
-            return None
-        return " ".join(text.split()) or None
-
-    def _ocr_tesseract(self, crop: Image.Image) -> str | None:
-        import pytesseract
-
-        # Point pytesseract at our binary (which may be a local wrapper).
-        pytesseract.pytesseract.tesseract_cmd = self.tesseract_cmd
-        try:
-            text = pytesseract.image_to_string(
-                crop, lang=self.tesseract_lang, config="--psm 6"
-            )
-        except Exception:
-            return None
-        return " ".join(text.split()) or None
-
+    # -- field picking --------------------------------------------------------
     def _pick_field(
         self, detections: list[ReceiptDetection], class_name: str
     ) -> ReceiptField:
@@ -284,7 +242,7 @@ class ReceiptAnalyzer:
             score = det.confidence
             if not text:
                 score -= 0.5
-            elif _DATE_LIKE_RE.search(text):
+            elif is_date_like(text):
                 score -= 0.3  # date/time stamp → unlikely to be the invoice number
             elif re.search(r"[A-Za-z]", text) and re.search(r"\d", text):
                 score += 0.2  # letters + digits → typical receipt/invoice number
@@ -296,13 +254,40 @@ class ReceiptAnalyzer:
 
         # If the only candidate(s) look like a date/time stamp, the model did
         # not find the real invoice number — report empty rather than a date.
-        if _DATE_LIKE_RE.search(best.text or ""):
+        if is_date_like(best.text or ""):
             return ReceiptField()
 
         return ReceiptField(
             value=best.text, confidence=best.confidence, bbox=best.bbox
         )
 
+    def _pick_date(
+        self, detections: list[ReceiptDetection]
+    ) -> tuple[ReceiptField, str | None]:
+        """Best Date detection + its normalized ISO date.
+
+        The Date box is often OCR'd empty or labeled as another class — the
+        model sometimes tags the timestamp as InvoiceNumber. When the Date
+        field itself yields no date, fall back to scanning *every* detection's
+        text for the first date-shaped value.
+        """
+        field = self._pick_field(detections, "Date")
+        iso = date_iso(field.value) if field.value else None
+        if iso is not None:
+            return field, iso
+
+        for det in sorted(detections, key=lambda d: d.confidence, reverse=True):
+            found = date_iso(det.text) if det.text else None
+            if found is not None:
+                return (
+                    ReceiptField(
+                        value=det.text, confidence=det.confidence, bbox=det.bbox
+                    ),
+                    found,
+                )
+        return field, None
+
+    # -- line items -----------------------------------------------------------
     def _build_line_items(
         self, detections: list[ReceiptDetection]
     ) -> list[ReceiptLineItem]:
@@ -323,17 +308,10 @@ class ReceiptAnalyzer:
                     name = d.text
                 elif d.class_name == "Price" and price is None:
                     # Only accept a value that actually looks like money.
-                    if _looks_like_amount(d.text or ""):
+                    if looks_like_amount(d.text or ""):
                         price = d.text
                 elif d.class_name == "Quantity" and quantity is None:
                     quantity = d.text
-
-            # Fallback: a row detected only as a LineItem uses its full text.
-            if name is None:
-                for d in row:
-                    if d.class_name == "LineItem":
-                        name = d.text
-                        break
 
             # Always emit the row — even when OCR is unavailable (text is None)
             # the row still represents a real detected line item.
@@ -345,7 +323,24 @@ class ReceiptAnalyzer:
                     confidence=round(confidence, 4),
                 )
             )
-        return self._dedupe_items(items)
+        return self._finalize_items(self._dedupe_items(items))
+
+    @staticmethod
+    def _finalize_items(items: list[ReceiptLineItem]) -> list[ReceiptLineItem]:
+        """Fill in currency + line_total (qty × price) after deduping.
+
+        Runs after ``_dedupe_items`` so merged rows see the merged quantity/
+        price values. Rows without a parseable quantity keep ``line_total``
+        as None — the totals check then reports them as uncomputable.
+        """
+        for item in items:
+            amount = parse_amount(item.price) if item.price else None
+            if amount is not None:
+                item.currency = amount.currency
+            quantity = parse_quantity(item.quantity) if item.quantity else None
+            if amount is not None and quantity is not None:
+                item.line_total = round(amount.amount * quantity, 2)
+        return items
 
     @staticmethod
     def _dedupe_items(
@@ -373,9 +368,9 @@ class ReceiptAnalyzer:
     def _cluster_rows(cells: list[ReceiptDetection]) -> list[list[ReceiptDetection]]:
         """Group detections into table rows by vertical overlap.
 
-        ``LineItem`` boxes span the whole row and overlap the nested ``Item`` /
-        ``Price`` / ``Quantity`` cells, so vertical overlap (≥ half of the
-        smaller box height) is the natural row signal.
+        The V3 model emits ``Item`` / ``Price`` / ``Quantity`` cells that share
+        the same vertical band per table row, so vertical overlap (≥ half of
+        the smaller box height) is the natural row signal.
         """
         ordered = sorted(cells, key=lambda d: d.bbox[1])
         rows: list[list[ReceiptDetection]] = []
@@ -399,3 +394,50 @@ class ReceiptAnalyzer:
                 rows.append([det])
 
         return rows
+
+    # -- totals ---------------------------------------------------------------
+    def _compute_totals(
+        self,
+        total_field: ReceiptField,
+        line_items: list[ReceiptLineItem],
+    ) -> ReceiptTotals:
+        """Normalize TotalValue and cross-check it against Σ(qty × price).
+
+        Currency consistency is checked too: comparing a USD total against KHR
+        line items would be meaningless, so that case is flagged and the
+        numeric match is reported as unknown (None).
+        """
+        parsed_total = parse_amount(total_field.value)
+        total_amount = parsed_total.amount if parsed_total else None
+        total_currency = parsed_total.currency if parsed_total else None
+
+        matches, line_sum, warnings = validate_totals(
+            total_amount,
+            [item.line_total for item in line_items],
+            tolerance=DEFAULT_TOLERANCE,
+        )
+
+        line_currencies = {item.currency for item in line_items if item.currency}
+        if line_currencies:
+            line_currency = next(iter(line_currencies))
+            if total_currency and total_currency != line_currency:
+                warnings.append(
+                    f"currency mismatch: total in {total_currency}, "
+                    f"line items in {line_currency}"
+                )
+                matches = None
+            elif not total_currency and line_currency != "KHR":
+                warnings.append(
+                    f"total has no currency but line items are in {line_currency}"
+                )
+                matches = None
+
+        return ReceiptTotals(
+            currency=total_currency,
+            total_value_raw=total_field.value,
+            total_value=total_amount,
+            sum_line_items=line_sum,
+            matches=matches,
+            tolerance=DEFAULT_TOLERANCE,
+            warnings=warnings,
+        )

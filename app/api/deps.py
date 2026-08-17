@@ -3,7 +3,9 @@ from functools import lru_cache
 from fastapi import Request
 
 from app.core.config import Settings
+from app.services.perceptual import HashRegistry
 from app.services.receipt_analyzer import ReceiptAnalyzer
+from app.services.storage import BucketStorage
 
 
 def get_settings_from_app(request: Request) -> Settings:
@@ -20,6 +22,10 @@ def get_receipt_analyzer(request: Request) -> ReceiptAnalyzer:
         settings.nextspell_secret_key,
         settings.tesseract_lang,
         settings.tesseract_cmd,
+        settings.preprocess_enabled,
+        settings.training_dir,
+        settings.training_enabled,
+        settings.low_conf_threshold,
     )
 
 
@@ -31,6 +37,10 @@ def _build_receipt_analyzer(
     nextspell_secret_key: str,
     tesseract_lang: str,
     tesseract_cmd: str,
+    preprocess_enabled: bool,
+    training_dir: str,
+    training_enabled: bool,
+    low_conf_threshold: float,
 ) -> ReceiptAnalyzer:
     """Build the analyzer once and cache it (avoids reloading YOLO per request)."""
     return ReceiptAnalyzer(
@@ -40,4 +50,49 @@ def _build_receipt_analyzer(
         nextspell_secret_key=nextspell_secret_key,
         tesseract_lang=tesseract_lang,
         tesseract_cmd=tesseract_cmd,
+        preprocess=preprocess_enabled,
+        training_dir=training_dir,
+        training_enabled=training_enabled,
+        low_conf_threshold=low_conf_threshold,
+    )
+
+
+def get_hash_registry(request: Request) -> HashRegistry:
+    """Cached registry of seen receipt hashes (for deduplication)."""
+    settings = get_settings_from_app(request)
+    return _build_hash_registry(
+        str(settings.hash_index_path), settings.hash_threshold
+    )
+
+
+@lru_cache(maxsize=1)
+def _build_hash_registry(path: str, threshold: int) -> HashRegistry:
+    """Build the hash registry once and cache it."""
+    return HashRegistry(path=path, threshold=threshold)
+
+
+def get_bucket_storage(request: Request) -> BucketStorage:
+    """Return a cached S3-compatible storage client (disabled when not configured)."""
+    settings = get_settings_from_app(request)
+    return _build_bucket_storage(
+        settings.bucket_name,
+        settings.bucket_region,
+        settings.bucket_endpoint_url,
+        settings.bucket_prefix,
+    )
+
+
+@lru_cache(maxsize=1)
+def _build_bucket_storage(
+    bucket_name: str,
+    bucket_region: str,
+    bucket_endpoint_url: str,
+    bucket_prefix: str,
+) -> BucketStorage:
+    """Build the storage client once and cache it."""
+    return BucketStorage(
+        bucket_name=bucket_name,
+        region=bucket_region or None,
+        endpoint_url=bucket_endpoint_url or None,
+        prefix=bucket_prefix or "e-invoice",
     )

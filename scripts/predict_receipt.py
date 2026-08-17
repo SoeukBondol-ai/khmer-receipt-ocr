@@ -16,8 +16,8 @@ def main() -> int:
     parser.add_argument(
         "--model",
         type=Path,
-        default=Path("model/best.pt"),
-        help="Path to the trained YOLO weights (default: model/best.pt).",
+        default=Path("model/E_Invoice_YOLO_Model_V3.pt"),
+        help="Path to the trained YOLO weights (default: %(default)s).",
     )
     parser.add_argument(
         "--conf", type=float, default=0.25, help="Confidence threshold."

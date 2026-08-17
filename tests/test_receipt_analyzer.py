@@ -14,12 +14,13 @@ from app.schemas.receipt import ReceiptDetection, ReceiptLineItem
 from app.services.receipt_analyzer import ReceiptAnalyzer
 
 CLASS_IDS = {
-    "InvoiceNumber": 0,
-    "Item": 1,
-    "LineItem": 2,
-    "Price": 3,
-    "Quantity": 4,
-    "TotalValue": 5,
+    "Date": 0,
+    "InvoiceNumber": 1,
+    "Item": 2,
+    "MerchantName": 3,
+    "Price": 4,
+    "Quantity": 5,
+    "TotalValue": 6,
 }
 
 
@@ -34,26 +35,26 @@ def _det(class_name, x1, y1, x2, y2, conf=0.8, text=None):
 
 
 def _analyzer() -> ReceiptAnalyzer:
-    return ReceiptAnalyzer("model/best.pt")
+    return ReceiptAnalyzer("model/E_Invoice_YOLO_Model_V3.pt")
 
 
 def test_cluster_rows_groups_vertically_overlapping_boxes():
     analyzer = _analyzer()
     cells = [
-        _det("LineItem", 50, 196, 511, 235, conf=0.55, text="row"),
-        _det("Item", 52, 202, 294, 235, conf=0.41, text="Milk"),
-        _det("LineItem", 49, 240, 605, 281, conf=0.54, text="other"),
+        _det("Item", 52, 196, 294, 235, conf=0.55, text="Milk"),
+        _det("Price", 400, 200, 480, 235, conf=0.6, text="4500"),
+        _det("Item", 52, 240, 294, 281, conf=0.54, text="Coffee"),
+        _det("Price", 400, 245, 480, 281, conf=0.6, text="2000"),
     ]
     rows = analyzer._cluster_rows(cells)
     assert len(rows) == 2
-    assert len(rows[0]) == 2  # LineItem + nested Item
-    assert len(rows[1]) == 1
+    assert len(rows[0]) == 2  # row 1: Item + Price
+    assert len(rows[1]) == 2  # row 2: Item + Price
 
 
 def test_build_line_items_assigns_name_quantity_price():
     analyzer = _analyzer()
     detections = [
-        _det("LineItem", 50, 196, 511, 235, conf=0.55, text="whole row"),
         _det("Item", 52, 202, 294, 235, conf=0.41, text="Milk"),
         _det("Quantity", 300, 200, 330, 230, conf=0.7, text="2"),
         _det("Price", 400, 200, 480, 230, conf=0.6, text="4500"),
@@ -66,12 +67,12 @@ def test_build_line_items_assigns_name_quantity_price():
     assert item.price == "4500"
 
 
-def test_build_line_items_lineitem_fallback_name():
+def test_build_line_items_single_item_row_uses_item_text():
     analyzer = _analyzer()
     items = analyzer._build_line_items(
-        [_det("LineItem", 50, 196, 511, 235, conf=0.55, text="whole row text")]
+        [_det("Item", 52, 202, 294, 235, conf=0.55, text="Milk")]
     )
-    assert items[0].name == "whole row text"
+    assert items[0].name == "Milk"
 
 
 def test_build_line_items_emits_rows_even_without_ocr():
@@ -109,14 +110,14 @@ def test_pick_invoice_number_returns_empty_when_only_dates():
 
 
 def test_looks_like_amount():
-    from app.services.receipt_analyzer import _looks_like_amount
+    from app.services.amounts import looks_like_amount
 
-    assert _looks_like_amount("4,000")
-    assert _looks_like_amount("KHR 96.000")
-    assert _looks_like_amount("1.95")
-    assert _looks_like_amount("$2.50")
-    assert not _looks_like_amount("1 ចានគូច")  # a unit, not money
-    assert not _looks_like_amount("")
+    assert looks_like_amount("4,000")
+    assert looks_like_amount("KHR 96.000")
+    assert looks_like_amount("1.95")
+    assert looks_like_amount("$2.50")
+    assert not looks_like_amount("1 ចានគូច")  # a unit, not money
+    assert not looks_like_amount("")
 
 
 def test_build_line_items_rejects_non_amount_price():
@@ -189,3 +190,91 @@ def test_resolve_extension_rejects_pdf_and_unknown():
             assert False, f"expected HTTPException for {content_type} {filename}"
         except HTTPException as exc:
             assert exc.status_code == 400
+
+
+def test_enhance_for_ocr_doubles_size_and_grayscales():
+    from PIL import Image
+
+    analyzer = _analyzer()
+    crop = Image.new("RGB", (20, 10), (200, 200, 200))
+    enhanced = analyzer.ocr._enhance(crop)
+    assert enhanced.size == (40, 20)
+    assert enhanced.mode == "L"
+
+
+def test_ocr_crop_retries_with_enhancement(monkeypatch):
+    from PIL import Image
+
+    # NextSpell creds make ocr.available True without any network call —
+    # the engine's _attempt is monkeypatched below.
+    analyzer = ReceiptAnalyzer(
+        "model/E_Invoice_YOLO_Model_V3.pt",
+        nextspell_username="user",
+        nextspell_secret_key="secret",
+    )
+
+    calls: list[tuple[str, bool]] = []
+
+    def fake_attempt(crop, psm, enhance):
+        calls.append((psm, enhance))
+        return None if not enhance else "MILK"
+
+    monkeypatch.setattr(analyzer.ocr, "_attempt", fake_attempt)
+    image = Image.new("RGB", (100, 100), "white")
+
+    assert analyzer.ocr.read_region(image, [10, 10, 50, 40]) == "MILK"
+    # Primary attempt (psm 6, no enhance) failed → retried enhanced (psm 4).
+    assert calls == [("6", False), ("4", True)]
+
+
+def test_ocr_crop_skips_retry_when_first_attempt_succeeds(monkeypatch):
+    from PIL import Image
+
+    analyzer = ReceiptAnalyzer(
+        "model/E_Invoice_YOLO_Model_V3.pt",
+        nextspell_username="user",
+        nextspell_secret_key="secret",
+    )
+    calls: list[tuple[str, bool]] = []
+
+    def fake_attempt(crop, psm, enhance):
+        calls.append((psm, enhance))
+        return "OK"
+
+    monkeypatch.setattr(analyzer.ocr, "_attempt", fake_attempt)
+    image = Image.new("RGB", (100, 100), "white")
+
+    assert analyzer.ocr.read_region(image, [10, 10, 50, 40]) == "OK"
+    assert calls == [("6", False)]
+
+
+def test_pick_date_uses_date_box():
+    analyzer = _analyzer()
+    detections = [
+        _det("Date", 100, 100, 300, 150, conf=0.75, text="20/03/2019 13.08"),
+        _det("InvoiceNumber", 400, 300, 550, 350, conf=0.6, text="RC190320/054"),
+    ]
+    field, iso = analyzer._pick_date(detections)
+    assert field.value == "20/03/2019 13.08"
+    assert iso == "2019-03-20"
+
+
+def test_pick_date_falls_back_to_other_detections():
+    """Date box OCR is empty → the date is recovered from another box."""
+    analyzer = _analyzer()
+    detections = [
+        _det("Date", 100, 100, 300, 150, conf=0.75, text=None),  # OCR dropped it
+        _det(
+            "InvoiceNumber",
+            400,
+            300,
+            550,
+            350,
+            conf=0.6,
+            text="06-11-2022 8:50 PM",  # model tagged the timestamp as the invoice no.
+        ),
+        _det("MerchantName", 10, 10, 200, 60, conf=0.9, text="CHAO DOI COFFEE"),
+    ]
+    field, iso = analyzer._pick_date(detections)
+    assert iso == "2022-11-06"
+    assert field.value == "06-11-2022 8:50 PM"

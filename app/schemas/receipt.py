@@ -1,15 +1,17 @@
 """Schemas for the unified YOLO-based receipt analysis endpoint.
 
-This replaces the multi-step OCR → extract → layout flow. The trained model
-already detects the six receipt fields, so the API returns them directly:
+This replaces the multi-step OCR → extract → layout flow. The trained V3
+model already detects the seven receipt fields, so the API returns them
+directly:
 
     class_id  class_name
-    0         InvoiceNumber
-    1         Item
-    2         LineItem
-    3         Price
-    4         Quantity
-    5         TotalValue
+    0         Date
+    1         InvoiceNumber
+    2         Item
+    3         MerchantName
+    4         Price
+    5         Quantity
+    6         TotalValue
 """
 
 from pydantic import BaseModel, Field
@@ -34,20 +36,77 @@ class ReceiptField(BaseModel):
 
 
 class ReceiptLineItem(BaseModel):
-    """One line-item row: name + quantity + price."""
+    """One line-item row: name + quantity + price, with a computed total."""
 
     name: str | None = None
     quantity: str | None = None
     price: str | None = None
+    #: Normalized values derived from the OCR'd price/quantity (see amounts.py).
+    currency: str | None = Field(
+        default=None, description="ISO-ish currency of the price, e.g. KHR/USD"
+    )
+    line_total: float | None = Field(
+        default=None, description="quantity × price, normalized to a float"
+    )
     confidence: float = Field(ge=0.0, le=1.0, default=0.0)
+
+
+class ReceiptTotals(BaseModel):
+    """Normalized TotalValue plus the integrity cross-check against line items.
+
+    ``matches`` is the answer to *"does this receipt add up?"*: True/False
+    when both sides are computable, None when either is missing/unparseable.
+    """
+
+    currency: str | None = Field(default=None, description="KHR, USD, ... or None")
+    total_value_raw: str | None = Field(
+        default=None, description="raw OCR text of the TotalValue box"
+    )
+    total_value: float | None = Field(
+        default=None, description="TotalValue normalized to a float"
+    )
+    sum_line_items: float | None = Field(
+        default=None, description="Σ of line_total across all line items"
+    )
+    matches: bool | None = Field(
+        default=None,
+        description="True/False when both totals are computable, else None",
+    )
+    tolerance: float = Field(
+        default=1.0, description="accepted drift between total and Σ line totals"
+    )
+    warnings: list[str] = Field(default_factory=list)
 
 
 class ReceiptAnalysisResponse(BaseModel):
     """Result of analyzing a receipt image in a single call."""
 
+    date: ReceiptField = Field(default_factory=ReceiptField)
+    date_iso: str | None = Field(
+        default=None,
+        description="Normalized date (ISO 8601 YYYY-MM-DD) from the Date detection",
+    )
+    merchant_name: ReceiptField = Field(default_factory=ReceiptField)
     invoice_number: ReceiptField = Field(default_factory=ReceiptField)
     total_value: ReceiptField = Field(default_factory=ReceiptField)
     line_items: list[ReceiptLineItem] = Field(default_factory=list)
+    totals: ReceiptTotals = Field(default_factory=ReceiptTotals)
+    receipt_id: str | None = Field(
+        default=None,
+        description="UUID (hex) that links the annotated image and result JSON",
+    )
+    image_hash: str | None = Field(
+        default=None,
+        description="64-bit perceptual hash (dHash) of the receipt image",
+    )
+    duplicate_of: str | None = Field(
+        default=None,
+        description="receipt_id of a previously seen identical receipt, if any",
+    )
+    artifacts: dict[str, str | None] = Field(
+        default_factory=dict,
+        description="Bucket keys/URLs of the paired artifacts when stored",
+    )
     detections: list[ReceiptDetection] = Field(default_factory=list)
     image_width: int | None = None
     image_height: int | None = None
