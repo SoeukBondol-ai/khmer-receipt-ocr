@@ -39,13 +39,13 @@ from pathlib import Path
 # while importing the shared app services (labels, storage, imaging).
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import cv2  # noqa: E402
-import numpy as np  # noqa: E402
-from ultralytics import YOLO  # noqa: E402
+import cv2
+import numpy as np
+from ultralytics import YOLO
 
-from app.services.imaging import jpeg_bytes  # noqa: E402
-from app.services.labels import CLASS_NAMES  # noqa: E402
-from app.services.storage import BucketStorage  # noqa: E402
+from app.services.imaging import jpeg_bytes
+from app.services.labels import CLASS_NAMES
+from app.services.storage import BucketStorage
 
 DEFAULT_MODEL = Path("model/E_Invoice_YOLO_Model_V3.pt")
 DEFAULT_CONFIDENCE = 0.50
@@ -218,15 +218,11 @@ def main() -> int:
     model = load_model(args.model)
 
     print(f"Running {Path(args.model).name} on {args.image} (conf={args.conf}) ...")
-    annotated, detections, width, height = run_detection(
-        model, args.image, args.conf
-    )
+    annotated, detections, width, height = run_detection(model, args.image, args.conf)
     print_detections(detections, args.conf)
 
     receipt_id = uuid.uuid4().hex[:16]
-    artifacts = (
-        STORAGE.build_artifacts(receipt_id) if STORAGE.enabled else {}
-    )
+    artifacts = STORAGE.build_artifacts(receipt_id) if STORAGE.enabled else {}
     _, _, json_bytes = save_artifacts(
         args.out,
         receipt_id,

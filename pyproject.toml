@@ -17,6 +17,9 @@ dependencies = [
     "torch",
     "torchvision",
     "ultralytics>=8.3.0",
+    "paddlepaddle>=3.3.1",
+    "paddleocr>=2.10.0",
+    "kiri-ocr>=0.2.15",
 ]
 
 # Pin PyTorch to the CPU-only wheel so the backend stays lightweight and
@@ -45,3 +48,7 @@ pythonpath = ["."]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "N", "W"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/*" = ["E402"]

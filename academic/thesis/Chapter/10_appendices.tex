@@ -1,0 +1,104 @@
+\chapter*{APPENDICES}
+\addcontentsline{toc}{chapter}{APPENDICES}
+
+\appendix
+
+\section*{Appendix A: Field Classes and Pipeline Structure}
+\addcontentsline{toc}{section}{Appendix A: Field Classes and Pipeline Structure}
+
+The seven receipt field classes detected by the YOLOv11 model:
+
+\begin{verbatim}
+class_id  class_name
+0         Date
+1         InvoiceNumber
+2         Item
+3         MerchantName
+4         Price
+5         Quantity
+6         TotalValue
+\end{verbatim}
+
+The modular pipeline stages:
+
+\begin{verbatim}
+RectificationStage      -> deskew / upscale / contrast
+DetectionAndOcrStage    -> YOLO detect + per-region OCR
+FieldExtractorStage     -> top-level field selection + normalization
+SpatialTableStage       -> line-item row grouping
+TotalsValidationStage   -> arithmetic cross-check of totals
+VlmFallbackStage        -> secondary verification of uncertain receipts
+\end{verbatim}
+
+\section*{Appendix B: Khmer OCR Character Dictionary}
+\label{ap:dict}
+\addcontentsline{toc}{section}{Appendix B: Khmer OCR Character Dictionary}
+
+The fine-tuned PaddleOCR recognizer uses a Khmer character dictionary that covers the full Khmer script (consonants, independent vowels, dependent vowel signs, and digits U+17E0--U+17E9) together with the ASCII character set. An excerpt:
+
+\khmeros
+\begin{flushleft}
+\noindent ក ខ គ ឃ ង ច ឆ ជ ឈ ញ ដ ឋ ឌ ឍ ណ ត ថ ទ ធ ន ប ផ ព ភ ម យ រ ល វ ស ហ ឡ អ
+
+\noindent ា ិ ី ឹ ឺ ុ ូ ួ ើ ឿ ៀ េ ែ ៃ ោ ៅ ាំ ាះ ៈ ៉ ៊ ់ ៌ ៍ ៎ ៏ ័ ៑ ្ ៓ ។ ៕
+
+\noindent ៛ ០ ១ ២ ៣ ៤ ៥ ៦ ៧ ៨ ៩
+\end{flushleft}
+
+The full dictionary is available at \texttt{model/paddleocr/dict\_khmer.txt}.
+
+\section*{Appendix C: Project Structure}
+\addcontentsline{toc}{section}{Appendix C: Project Structure}
+
+\begin{verbatim}
+backend/
+  app/
+    pipeline/            # Rectification, Detection+OCR, Field, Table,
+                         # Totals, VLM-fallback stages
+    services/            # ocr.py, preprocess.py, amounts.py, dates.py,
+                         # labels.py, perceptual.py, training.py, storage.py
+    api/                 # FastAPI routes (/api/v1/analyze)
+    core/                # config, lifespan
+  model/
+    E_Invoice_YOLO_Model_V3.pt   # YOLOv11 weights (7 classes)
+    paddleocr/                   # fine-tuned PP-OCRv5 Khmer recognizer
+  scripts/
+    eval_thesis.py               # this evaluation harness
+  datasets/synthetic_receipts_v1 # 200-receipt synthetic set + ground truth
+  storage/roboflow_dataset       # 907-image YOLO training dataset
+\end{verbatim}
+
+\section*{Appendix D: Example API Response}
+\addcontentsline{toc}{section}{Appendix D: Example API Response}
+
+\begin{verbatim}
+{
+  "invoice_number": {"value": "RC190320/054", "confidence": 0.48,
+                     "bbox": [401, 345, 545, 374]},
+  "total_value":    {"value": "KHR 96.000",   "confidence": 0.52,
+                     "bbox": [767, 908, 1054, 959]},
+  "line_items": [
+    {"name": "Tea With Milk", "quantity": "1", "price": "1.95",
+     "confidence": 0.75}
+  ],
+  "totals": {
+    "currency": "KHR", "total_value": 96000.0, "sum_line_items": 96000.0,
+    "matches": true, "tolerance": 1.0, "warnings": []
+  },
+  "ocr_backend": "hybrid"
+}
+\end{verbatim}
+
+\section*{Appendix E: Evaluation Commands}
+\addcontentsline{toc}{section}{Appendix E: Evaluation Commands}
+
+\begin{verbatim}
+# Detection mAP, end-to-end extraction, OCR CER/WER, real-world pass
+uv run python scripts/eval_thesis.py \
+    --model model/E_Invoice_YOLO_Model_V3.pt \
+    --engines kiri,paddleocr,nextspell \
+    --cloud-limit 30
+
+# Results are written to academic/thesis/metrics.json
+# and LaTeX tables to academic/thesis/tables/*.tex
+\end{verbatim}

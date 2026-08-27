@@ -1,0 +1,93 @@
+\chapter{LITERATURE REVIEW}
+
+\section{Overview of Literature Review}
+Automated receipt and invoice understanding has evolved quickly since 2021. The field has moved from classical optical character recognition (OCR) pipelines to layout-aware transformers and multimodal vision-language models (VLMs). It has now reached hybrid systems that combine neural and rule-based components. This chapter reviews that literature and situates this thesis within it. The review is organized around four families of methods: OCR-based detection pipelines, layout-aware transformers, multimodal VLMs, and hybrid systems. It then turns to the challenges of multilingual, low-resource scripts and Khmer thermal receipts in particular. A recurring conclusion is that detection-first and hybrid extraction are now mature for Latin-script documents. The Khmer script and the thermal-print medium, however, remain critically under-served \cite{survey}.
+
+\section{OCR-Based Detection Pipelines}
+
+\paragraph{The classical pipeline.} The classical document-understanding pipeline has four stages. These are document acquisition and preprocessing, text detection, text recognition (OCR), and information extraction \cite{survey}. Each stage has converged on deep-learning methods. Text detection is dominated by region-proposal and segmentation models such as CRAFT, YOLO variants, and the Connectionist Text Proposal Network (CTPN). Recognition relies on engines such as Tesseract, EasyOCR, and PaddleOCR \cite{survey}. Preprocessing covers deskewing, rectification, and contrast correction. It is cheap but consequential. The rectification literature shows that straightening a photographed receipt before any model runs improves accuracy throughout the pipeline \cite{Whittaker2023}.
+
+\paragraph{Detection-first receipt systems.} A detection-first strategy has become the de facto approach for receipts. The detector first localizes fields, and a recognizer then reads only those regions. This avoids fragile full-page transcription. Nalawati et al.\ combine YOLOv8 with the OCR Space service and Grad-CAM explainability to extract receipt fields \cite{Nalawati2025}. Zotto et al.\ integrate image processing, YOLO, and Tesseract OCR for invoices and bills \cite{Zotto2025}. Aggarwal et al.\ use a similar detect-then-recognize flow for scanned invoices in multiple languages \cite{Aggarwal2023}. Basit pairs a fine-tuned CRAFT text detector with EasyOCR and a LayoutLMv3 entity extractor for end-to-end digitization \cite{Basit2025}. These systems show that detection-first architectures generalize well across receipt layouts and languages. This motivates the same design choice in this thesis.
+
+\paragraph{The Khmer OCR reality.} For the Khmer script, the off-the-shelf OCR options are narrower than the general literature suggests. A primary-source check for this project found that EasyOCR ships no Khmer model. PaddleOCR's official multilingual dictionary also omits Khmer \cite{paddleocr}. Only Tesseract provides an official Khmer trained-data file. Even Tesseract benefits from fine-tuning on Khmer fonts, which improves the character error rate from 0.88\% to 0.35\% \cite{KhmerOCRFinetune}. The practical Khmer-capable stack is therefore a Khmer-native engine such as Kiri-OCR or NextSpell. Alternatively, one can fine-tune a recognizer on Khmer data. This thesis adopts the latter approach.
+
+\subsection{Limitations of OCR-Only Approaches}
+OCR-only pipelines have three well-documented weaknesses. First, they are brittle under poor image quality. Low resolution, blur, rotation, and low contrast all degrade accuracy. Second, they carry no understanding of document structure. A raw OCR dump does not say which token is the total or which line is a line item. Third, and most consequential, OCR errors propagate downstream. A single misrecognized character can corrupt an extracted total or price. This error-propagation effect is the gap this thesis addresses. The pipeline couples a strong detector with Khmer-aware OCR and deterministic post-processing. That post-processing validates arithmetic and normalizes Khmer digits. The goal is to catch and contain OCR noise rather than pass it through silently \cite{KORIE2026}.
+
+\section{Layout-Aware Transformer Approaches}
+Layout-aware transformers jointly model a document's text, layout, and visual features. They have become the dominant paradigm for key information extraction. They appear in roughly 40\% of the papers in the survey \cite{survey}. The family began with LayoutLM. LayoutLMv2 added spatial-aware self-attention and treated visual tokens separately. LayoutLMv3 then unified text and image masking during pre-training \cite{survey}. These models achieve state-of-the-art results on the SROIE, CORD, and FUNSD benchmarks. They also support transfer learning across document types \cite{Glean2021}.
+
+\paragraph{Receipt and invoice KIE.} On the applied side, Baysan et al.\ trained LayoutLMv2, LayoutLMv3, and fastText for document classification and key-information extraction on financial documents. They report over 90\% accuracy, precision, and F1 on receipts and invoices \cite{Baysan2024}. Amari et al.\ built a deep-learning invoice-validation pipeline. It combines Microsoft Azure OCR, LayoutLMv3 for keyword detection, and RetinaNet for signature and stamp detection. This significantly reduced human review error on real-world invoices \cite{Amar2024}.
+
+\paragraph{Language-independent and multilingual models.} Two architecture-level advances are directly relevant to Khmer. LiLT decouples text from layout. It uses a language-independent layout transformer that can pair with any pre-trained language model. This avoids retraining the layout component for each new script, which is promising for a Khmer language model \cite{LiLT2022}. LayoutXLM pre-trains a single multilingual model on documents in seven languages. These are Chinese, Japanese, Spanish, French, Italian, German, and Portuguese. LayoutXLM excludes Khmer, and its performance on Southeast Asian scripts is unknown \cite{survey}.
+
+\paragraph{Data efficiency.} Despite this progress, the Khmer readiness of layout-aware transformers is effectively zero. None of the mainstream models is pre-trained on Khmer. All require labeled data and significant memory to fine-tune. Data-efficiency results are nonetheless encouraging for low-resource settings. Sage et al.\ show that LayoutLM reaches more than 80\% of its full performance with only 32 labeled documents. This is four to thirty times fewer annotations than a non-pre-trained baseline needs. Their study, however, was limited to English documents. It leaves open whether this few-shot capability transfers to Khmer \cite{Sage2022}. For a 1 GB RAM, CPU-only serving target, these models remain unsuitable at inference time. The training scaffolding is still retained as a learned comparison.
+
+\section{Multimodal Vision-Language Models}
+General-purpose vision-language models such as GPT-4V, LLaVA, and Gemini offer zero-shot, layout-native extraction. They can be prompted in natural language, which makes them attractive for open-vocabulary line items \cite{survey}. They carry three practical costs for this project. These are per-request cost, high latency, and hallucination risk. In the last case, the model confidently produces plausible but incorrect values.
+
+The KORIE benchmark provides the most relevant evidence on how such models behave on this exact medium. KORIE is the only benchmark that preserves real thermal-printing artifacts. It shows that even large language models reach only about 25\% F1 on noisy receipt price fields \cite{KORIE2026}. For a low-cost, CPU-only deployment, this makes VLMs unsuitable as the primary path. This thesis therefore reserves them as an optional verification fallback rather than the main extraction engine.
+
+\section{Hybrid and Rule-Based Systems}
+Hybrid systems combine robust OCR with rule-based or model-based extraction. They balance accuracy, speed, and interpretability \cite{survey}. Glean formalizes a staged architecture with four steps: OCR, candidate generation, scoring, and assignment. Domain-knowledge candidate generators supply structured hypotheses, and a learned scorer ranks them \cite{Glean2021}. Mifsud et al.\ report one of the strongest hybrid results in the literature. Their system combines DocTR OCR, a multi-modal transformer, and a rule-based model. The rule-based model handles pattern matching, database search, spatial pattern discovery, and error correction. The system reaches an F1 of 0.98 and outperforms the transformer alone \cite{Mifsud2025}.
+
+Data-efficient work reinforces the same lesson for small-data settings. Small, high-quality annotated sets of roughly 50 to 100 documents are often enough to fine-tune pre-trained models effectively \cite{dataefficient2022}. The philosophy adopted in this thesis descends directly from these results. A YOLOv11 detector localizes fields \cite{ultralytics}. Khmer-aware OCR recognizes them. Deterministic rules then structure and validate the output. These rules include bilingual label dictionaries, Khmer digit normalization, line-item grouping, and arithmetic totals validation. The system is exposed through a lightweight FastAPI endpoint, with uncertainty surfaced honestly for human review \cite{fastapi}.
+
+\section{Multilingual and Low-Resource Language Approaches}
+Because no large Khmer receipt corpus exists, the most instructive prior work comes from other low-resource and non-Latin scripts.
+
+\paragraph{Vietnamese.} Le et al.\ introduce ReceiptVQA and LiGT. LiGT is a layout-infused generative transformer built on a Vietnamese T5 backbone. It hashes OCR bounding boxes into 2D spatial embeddings. LiGT reports the highest F1 and accuracy on Vietnamese receipts. Its layout-aware generative architecture is directly adaptable to Khmer \cite{LeLiGT2025}.
+
+\paragraph{Arabic--English.} ReceiptSense provides 20,000 annotated receipts with OCR and item-level annotations. CORU supplies noisy post-OCR output paired with semantic labels. Together they show how well models must handle OCR noise in complex scripts \cite{ReceiptSense2024, CORU2024}.
+
+\paragraph{Other scripts.} For Urdu, Cheema et al.\ adapted multilingual vision-language transformers to a low-resource script. They found that fine-tuning pre-trained models on small datasets improved accuracy markedly \cite{survey}. Sinhala is a script structurally closer to Khmer. For Sinhala, SinFUND and SinOCR provide benchmarks for handwritten OCR and template-free form understanding in a low-resource, non-Latin setting \cite{survey}.
+
+\paragraph{Bilingual code-mixing.} The closest analogue to the bilingual Khmer--English setting is Bansal's work on English--Spanish invoices. It integrates Unicode-based OCR with line-level language detection and bilingual embeddings. The embeddings map both languages into a shared semantic space. The system reaches 90\% precision and 87\% recall on synthetic bilingual invoices \cite{Bansal2025}. This strategy detects the language per region, uses language-specific embeddings, and maps to a shared space. It transfers directly to Khmer--English documents. It informs the bilingual label dictionaries and digit normalization used in this thesis.
+
+\section{Khmer-Script and Thermal-Receipt Challenges}
+Khmer is a complex abugida script written without explicit word boundaries. Consonants, vowels, and diacritics stack above, below, before, and after the base character. Khmer is severely under-resourced in the document-understanding literature. A survey of 238 papers found only two that directly address Khmer document processing \cite{survey}.
+
+The first is KH-FUNSD by Thuon and Du. It provides the first hierarchical layout dataset for Khmer business documents, including receipts, invoices, and quotations. It supports region detection, entity recognition, and fine-grained classification. It reports that standard layout models trained on English perform poorly on Khmer without fine-tuning \cite{Thuon2025}. The second is Sin's comparative study of CNN, CNN-RNN, and Transformer architectures for Khmer invoice analysis. Sin finds that CNNs excel at character recognition. Transformers provide the best overall document comprehension. All architectures, however, face large computational and data demands \cite{Sin2025}.
+
+Beyond the script, the thermal-print medium adds further difficulty. Low-contrast prints, fading, banding, and compact layouts degrade both detection and recognition. KORIE shows that thermal artifacts dominate OCR error and must therefore be preserved in evaluation \cite{KORIE2026}. Prom-on et al.\ show that bilingual Thai--English receipt extraction benefits strongly from template-based synthetic data generation. This is the closest analogue to the bilingual Khmer--English setting adopted here \cite{Promon2024}. Taken together, these findings frame the central gap this thesis targets. No public Khmer thermal-receipt dataset exists. Mainstream OCR lacks native Khmer support. No prior work reports detection, extraction, or OCR-error metrics for Khmer thermal receipts.
+
+\section{Literature Summary Table}
+Table~\ref{tab:litreview} condenses the most relevant papers from the survey into a single comparison. The papers are selected for their direct relevance to the Khmer script, to low-resource non-Latin languages, or to the hybrid detection-first architecture adopted in this thesis.
+
+\begin{table}[H]
+\centering
+\caption{Summary of the most relevant papers for Khmer thermal-receipt extraction.}
+\label{tab:litreview}
+\resizebox{\textwidth}{!}{
+\begin{tabular}{@{}p{2.6cm}p{3.4cm}p{3.2cm}p{3.4cm}p{3.2cm}@{}}
+\toprule
+\textbf{Paper} & \textbf{Method} & \textbf{Dataset} & \textbf{Key Results} & \textbf{Relevance} \\
+\midrule
+Thuon \& Du (2025) \cite{Thuon2025} & Hierarchical layout dataset (region, entity, fine-grained classification) & KH-FUNSD: receipts, invoices, quotations & First Khmer layout baseline; English models fail without fine-tuning & Direct Khmer resource; closest to this work \\
+\midrule
+Sin (2025) \cite{Sin2025} & CNN vs.\ CNN--RNN vs.\ Transformer comparison & Khmer invoices (comparative study) & CNNs best for character recognition; Transformers best for comprehension & Direct Khmer study; informs architecture choice \\
+\midrule
+Le et al.\ (2025) \cite{LeLiGT2025} & LiGT layout-infused generative transformer (ViT5 + hashed 2D embeddings) & ReceiptVQA (Vietnamese receipts) & Highest F1 and accuracy on Vietnamese receipts & Low-resource SE Asian analogue; adaptable to Khmer \\
+\midrule
+Basit (2025) \cite{Basit2025} & CRAFT + EasyOCR + LayoutLMv3 + hybrid LSTM--Transformer NER & Financial documents (invoices, receipts) & Scalable multilingual digitization & Multilingual OCR pipeline; no Khmer evaluation \\
+\midrule
+Baysan et al.\ (2024) \cite{Baysan2024} & LayoutLMv2/v3 + fastText (sequence and token classification) & Financial documents (receipts, invoices) & $>$90\% accuracy, precision, and F1 & Layout KIE for receipts; no low-resource support \\
+\midrule
+Mifsud et al.\ (2025) \cite{Mifsud2025} & DocTR OCR + multi-modal transformer + rule-based model & Real-world and synthetic receipts & F1 = 0.98; hybrid beats transformer alone & Hybrid neural + rule pattern adopted here \\
+\midrule
+Sage et al.\ (2022) \cite{Sage2022} & LayoutLM with few-shot fine-tuning & SROIE receipts, purchase orders & $>$80\% of full performance with 32 documents & Data-efficiency promise for scarce Khmer labels \\
+\midrule
+Bansal (2025) \cite{Bansal2025} & Unicode OCR + line-level language detection + bilingual embeddings & 2{,}500 synthetic bilingual invoices & 90\% precision, 87\% recall, 88\% F1 & Code-mixed strategy adaptable to Khmer--English \\
+\midrule
+Abdallah et al.\ (2024) \cite{ReceiptSense2024} & Tesseract OCR + advanced neural networks & ReceiptSense: 20{,}000 receipts (+ OCR/item annotations) & Comprehensive Arabic--English benchmark & Complex-script multilingual dataset methodology \\
+\midrule
+Abdallah et al.\ (2024) \cite{CORU2024} & Post-OCR parsing with attention-gated CNN--BiGRU & CORU (noisy post-OCR Arabic--English) & 53.6\% Arabic, 26.2\% English, 20.3\% mixed & Models OCR-noise robustness for complex scripts \\
+\midrule
+Prom-on et al.\ (2024) \cite{Promon2024} & CNN--LSTM + template-based synthetic data generation & Bilingual Thai--English receipts & Synthetic data boosts bilingual extraction & Validates the synthetic bootstrapping used here \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\section*{Summary}
+Three conclusions stand out from the literature surveyed here. First, detection-first pipelines and hybrid neural-plus-rule systems are mature and effective for Latin-script receipts. They report F1 scores above 0.9 \cite{Mifsud2025, Baysan2024}. Second, multilingual and low-resource work on Vietnamese, Arabic, Urdu, and Sinhala shows that these methods extend to non-Latin scripts. Transfer learning, layout-aware generative models, and synthetic data generation make this possible \cite{LeLiGT2025, ReceiptSense2024, Bansal2025}. Third, Khmer and thermal receipts remain critically under-served. Only two papers address Khmer documents. No public Khmer thermal-receipt dataset exists. Mainstream OCR engines lack native Khmer support, and layout-aware models are English-centric \cite{survey, Thuon2025, Sin2025}. This research targets that gap directly. It builds and evaluates a YOLOv11 detector paired with a Khmer-aware OCR pipeline, bootstrapped by a bilingual synthetic dataset. It also reports detection, extraction, and OCR-error metrics that no prior work has published for Khmer thermal receipts.

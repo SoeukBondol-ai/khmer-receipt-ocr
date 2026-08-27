@@ -54,31 +54,32 @@ exactly what `OCR_BACKEND=auto` implements.
 
 ## 3. Methods applied in this codebase (and where)
 
-### 3.1 Preprocessing: deskew + denoise + contrast (`preprocessing_service.py`)
+### 3.1 Preprocessing: deskew + denoise + contrast (`app/services/preprocess.py`, invoked by `app/pipeline/stages/rectification.py`)
 
 - **Why:** survey §2.1 stage 1; KORIE [29] is the only benchmark that
   preserves real thermal-print artifacts (fading, banding, creases) and shows
   they dominate OCR error. Paper [35] is literally a receipt-rectification
   pipeline for smartphones. Cheap geometric fixes buy more accuracy than a
   better model.
-- **What:** Otsu-inverted minAreaRect skew estimation (the standard fast
-  deskew — no ML, ~ms on CPU), median blur + CLAHE contrast stretch,
-  optional Otsu binarization, and PDF→PNG rasterization via pymupdf.
+- **What:** Perspective warp (4-point homography via OpenCV), Hough text-baseline
+  deskew, upscale small images, autocontrast boost. PDF→PNG rasterization
+  via pymupdf is available but not on the default serving path (image-only API).
 - **Survey mapping:** [35] (rectification), [29] (noise), §7.4.1 step 1.
 
-### 3.2 OCR: pluggable backends (`tesseract_service.py`, `nextspell_service.py`)
+### 3.2 OCR: unified multi-backend (`app/services/ocr.py`)
 
-- Kiri (cloud, Khmer-native) — default when `NEXTSPELL_*` credentials exist.
-- Tesseract `khm+eng` — local, zero API cost; auto-detects the binary and
-  language data and reports a clear install hint when missing.
-- `OCR_BACKEND=auto|kiri|tesseract` selects; both return the same
-  `{text, lines[{text, confidence, bbox}]}` shape, so the extraction stage is
-  backend-agnostic. Tesseract's bbox lines additionally power the heuristic
-  layout detector (§3.4).
-- **Survey mapping:** §7.1.3 hybrid OCR (script-aware routing is a future
-  step: Khmer regions → Kiri, Latin regions → any engine).
+- **hybrid** — smart routing: Khmer text fields (MerchantName, Item) → Kiri-OCR;
+  numeric fields (Price, Quantity, Date, InvoiceNumber, TotalValue) → PaddleOCR.
+- **kiri** — offline Khmer transformer OCR (kiri-ocr package).
+- **paddleocr** — offline fine-tuned PP-OCRv5 model (SVTR + PPHGNetV2) with
+  custom Khmer character dictionary for receipt text.
+- **nextspell** — cloud OCR API for fallback.
+- `ocr_default_backend` selects; `hybrid` is the default. The OCR output is
+  backend-agnostic — each detection gets its text from the requested engine,
+  and the pipeline never knows which engine produced it.
+- **Survey mapping:** §7.1.3 hybrid OCR (script-aware routing implemented).
 
-### 3.3 Extraction: Glean-style candidates + scoring (`extraction_service.py`)
+### 3.3 Extraction: Glean-style candidates + scoring (`app/pipeline/stages/field_picker.py`)
 
 The survey's strongest architectural recommendation is Glean [23][24]:
 **OCR → candidate generation → scoring → assignment**, with domain-knowledge
@@ -104,26 +105,24 @@ implement exactly that, with rules instead of ML scoring:
 - **Survey mapping:** [8] (rule+NER hybrid), [23][24] (Glean stages),
   [15] (Thai-English template generation — the closest bilingual analogue).
 
-### 3.4 Layout: three detectors (`layout_service.py`)
+### 3.4 Layout: YOLO-based detection (`app/pipeline/stages/detection.py`)
 
-| Detector | How | When |
-|---|---|---|
-| `mock` | fixed percentage regions | placeholder / UI dev |
-| `heuristic` (**new, default recommendation**) | clusters OCR text lines by whitespace gaps (RLSA-style, [27]); classifies header / table / total_section / form_field / footer | zero-ML, <1 ms, needs OCR bboxes (Tesseract gives them) |
-| `yolo` | ultralytics model (scaffolded; `khmerdocai/training/yolo/` has the full training workflow) | after dataset + training (Phase 2) |
+Layout detection is integrated into the `DetectionAndOcrStage` pipeline stage.
+The trained YOLOv11 V3 model (7 classes) detects regions directly from the
+preprocessed image; each detection's crop is immediately OCR'd. This replaces
+the earlier three-detector plan (mock / heuristic / yolo) with a single
+unified detection+OCR pass.
 
-**Survey mapping:** §2.1 stage 3; [27] RLSA segmentation; [18][22] YOLO for
-receipt regions; DocLayout-YOLO (YOLOv10, ultralytics-compatible) is the
-recommended pretrained starting point for Phase 2 — real-time and trained on
-diverse documents, drop-in via the existing `YOLOLayoutDetector`.
+For Phase 2 extension, DocLayout-YOLO (YOLOv10, ultralytics-compatible) is the
+recommended pretrained starting point — real-time and trained on diverse
+documents, drop-in via the existing detection stage.
 
 ### 3.5 Confidence & review loop
 
-- `REVIEW_CONFIDENCE_THRESHOLD` flags low-confidence fields.
-- Correction endpoint already exists (`CorrectionService`) and stores the
-  original prediction snapshot — the raw material for an active-learning /
-  fine-tuning dataset (Phase 2). We fixed the schema bug that would have
-  crashed it (`evidence_*` fields are now part of `ExtractionField`).
+- `low_conf_threshold` flags low-confidence detections for active-learning collection.
+- `TrainingCollector` (`app/services/training.py`) saves flagged receipts as training
+  data (crops + manifest.jsonl) — the raw material for fine-tuning.
+- Pipeline warnings and `totals.matches` flag signal receipts needing human review.
 
 ---
 
@@ -131,9 +130,9 @@ diverse documents, drop-in via the existing `YOLOLayoutDetector`.
 
 | Challenge (survey §6.3) | Status |
 |---|---|
-| Limited Khmer OCR (Tesseract weak on real receipts) | Kiri cloud default; Tesseract fallback; fine-tuning path documented (CER 0.88%→0.35% reported) |
+| Limited Khmer OCR | hybrid (Kiri + PaddleOCR) default; Kiri/PaddleOCR/NextSpell backends; Tesseract fine-tuning path documented (CER 0.88%→0.35% reported) |
 | No Khmer NER / NLP tools | Bilingual keyword dictionary + rules instead of NER — works, explainable, no model needed |
-| Code-switching (Khmer + English on one receipt) | Handled implicitly: both scripts matched by the same label dictionary; script-aware routing is Phase 2 |
+| Code-switching (Khmer + English on one receipt) | Handled implicitly: both scripts matched by the same label dictionary; hybrid backend routes Khmer text → Kiri, Latin/numeric → PaddleOCR |
 | Thermal printing artifacts | Preprocessing (denoise/CLAHE/deskew) mitigates; a thermal-augmentation dataset is Phase 2 |
 | No Khmer dataset | `khmerdocai/` pipeline + KH-FUNSD [25] (first public Khmer layout dataset, Oct 2025) are the Phase-2 path |
 
@@ -146,13 +145,14 @@ diverse documents, drop-in via the existing `YOLOLayoutDetector`.
   complete fine-tuning pipeline (tokenizer extension for Khmer + training +
   inference) is scaffolded at `khmerdocai/training/layoutlmv3/` — run it the
   moment labeled data exists.
-- **No EasyOCR/PaddleOCR local backends** — no official Khmer support
-  (verified above); torch/paddle runtimes are heavy on 1 GB RAM.
+- **No EasyOCR local backend** — no official Khmer support
+  (verified above); EasyOCR runtime is heavy on 1 GB RAM. PaddleOCR
+  with custom Khmer character dictionary is now a supported backend.
 - **No VLM (GPT-4V/LLaVA) extraction** — API cost, latency, and KORIE's
   ~25% F1 zero-shot finding [29] on noisy receipts; reserved for a
   human-review assistant, not the fast path.
-- **No heavy ML layout** — DocLayout-YOLO needs torch; the heuristic
-  detector covers the fast path; YOLO remains opt-in.
+- **No heavy ML-only layout** — YOLO layout detection is now the default
+  serving path (unified with OCR in DetectionAndOcrStage).
 
 ---
 
@@ -167,8 +167,8 @@ rules-with-safety-nets, and the ML upgrade path is scaffolded and ready*.
 | Structured fields (total, date, invoice no., currency) | **Rules** (bilingual label dict + regex, Glean-style candidates) | Deterministic, explainable, zero data needed; formats are predictable | Fine-tuned LayoutLMv3 (scaffold ready) — expected to be *worse* here; that is the honest finding |
 | Line items (open-vocabulary menu) | **Rules + raw-capture safety net** — qty×price regex → desc+amount → raw line with `needs_review` | Regex cannot know every menu item; the safety net guarantees nothing is silently dropped | **LayoutLMv3 token classification** (ITEM/QTY/PRICE) — the right tool; needs 50–100 labeled receipts |
 | Spelling correction | **Dictionary** (km+en vocab + edit distance) | No published Khmer corrector exists; dictionary is the baseline contribution | Fine-tuned corrector / LM is future work |
-| Layout regions | heuristic clustering / mock | Zero-ML, ms-fast | **YOLO** (DocLayout-YOLO weights; training pipeline in `khmerdocai/training/yolo/`) |
-| OCR | Kiri cloud + Tesseract local | Verified Khmer support (EasyOCR/PaddleOCR have none) | Tesseract Khmer fine-tune (reported CER 0.88%→0.35%) |
+| Layout regions | YOLO detection (integrated with OCR in DetectionAndOcrStage) | YOLOv11 V3 model trained on 7 receipt classes | DocLayout-YOLO (YOLOv10) weights as alternative starting point |
+| OCR | Unified multi-backend: hybrid (Kiri+PaddleOCR), Kiri, PaddleOCR, NextSpell | Verified Khmer support (Tesseract no longer in default path) | Tesseract Khmer fine-tune (reported CER 0.88%→0.35%) |
 
 **The research narrative this supports:** a fast, CPU-only, bilingual
 Khmer-English receipt pipeline where *rules handle the predictable parts,

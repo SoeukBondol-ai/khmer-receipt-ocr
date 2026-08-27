@@ -26,9 +26,7 @@ def dhash(image: Image.Image, hash_size: int = HASH_SIZE) -> str:
     downsampled to ``(hash_size+1) × hash_size`` — invariant to overall
     brightness and minor scaling/compression.
     """
-    gray = image.convert("L").resize(
-        (hash_size + 1, hash_size), Image.LANCZOS
-    )
+    gray = image.convert("L").resize((hash_size + 1, hash_size), Image.LANCZOS)
     pixels = list(gray.getdata())
     bits: list[str] = []
     for row in range(hash_size):

@@ -1,0 +1,46 @@
+\chapter{CONCLUSIONS}
+
+\section{Summary of Results Findings}
+This research developed and evaluated a lightweight, CPU-only system for Khmer thermal-receipt layout detection and information extraction. The key findings are as follows.
+
+\begin{itemize}
+    \item A YOLOv11 detector localizes the seven receipt field classes with an overall mAP@50 of 0.913 on a real Khmer thermal-receipt dataset. Performance is strongest on \textit{TotalValue} (0.982) and \textit{Item} (0.977), and weakest on \textit{MerchantName} (0.739).
+    \item Khmer-aware OCR engines were integrated behind a pluggable interface. These are Kiri-OCR, a fine-tuned PaddleOCR PP-OCRv5 recognizer, and NextSpell. Recognition is reliable for structured numeric fields and weaker for free-form Khmer text.
+    \item The pipeline reconstructs line items and recognizes dates on the majority of photographed receipts. Total-value recognition and strict totals validation remain the least reliable steps.
+    \item A bilingual synthetic receipt generator produced a 200-receipt dataset with pixel-accurate ground truth. It provides the missing training and evaluation data for Khmer.
+\end{itemize}
+
+\section{Research Contributions}
+This work makes the following contributions:
+
+\begin{itemize}
+    \item A detection-first pipeline for Khmer thermal receipts. It combines a custom YOLOv11 detector with Khmer-aware OCR, an approach not previously applied to the Khmer script.
+    \item A fine-tuned PaddleOCR PP-OCRv5 recognizer with a full Khmer character dictionary. It addresses the absence of native Khmer support in mainstream OCR engines.
+    \item A bilingual synthetic receipt dataset and generator with pixel-accurate ground truth. It is released for future Khmer document-understanding work.
+    \item The first published detection and OCR-error baselines for Khmer thermal receipts. The literature has left this area almost entirely unaddressed.
+    \item A practical, low-cost deployment with 1 GB RAM and CPU only. It demonstrates the feasibility of Khmer receipt digitization for small businesses.
+\end{itemize}
+
+\section{Limitations of the Study}
+Several limitations must be acknowledged:
+
+\begin{itemize}
+    \item \textbf{Domain gap:} the YOLO detector was trained on real photographed receipts. It generalizes poorly to clean synthetic images, while only the synthetic set carries field-value ground truth. A single consistent end-to-end field-accuracy test set could not be constructed. Detection, recognition, and end-to-end behavior were therefore evaluated separately.
+    \item \textbf{Data scale:} the real receipt set is small, with 26 photographs and some duplication. It also lacks ground-truth transcriptions, which limits end-to-end accuracy claims.
+    \item \textbf{Merchant-name and free-text recognition:} open-vocabulary Khmer text remains the highest-error region. This is consistent with the thermal-receipt literature.
+    \item \textbf{Total-value reliability:} faded thermal prints and compact layouts make the total and its arithmetic validation the least dependable step.
+\end{itemize}
+
+\section{Future Work}
+Several directions follow directly from this work:
+
+\begin{itemize}
+    \item \textbf{Close the domain gap:} fine-tune the YOLO detector jointly on synthetic and real receipts. Alternatively, annotate field values on real receipts to enable a unified end-to-end evaluation.
+    \item \textbf{Expand the dataset:} collect and label more diverse real Khmer receipts. Scale the synthetic generator to hundreds or thousands of receipts with more merchant and layout variety.
+    \item \textbf{Improve OCR:} fine-tune open-source engines further on Khmer receipt text. Add a post-OCR spelling-correction step for garbled thermal prints.
+    \item \textbf{Learned extraction comparison:} fine-tune a layout-aware model, such as LayoutLMv3, for line-item extraction. Compare it against the rule-based pipeline. The expected hybrid finding is that the model wins on open-vocabulary items, while rules win on structured fields.
+    \item \textbf{Public benchmark:} release the synthetic dataset and baselines as a public Khmer thermal-receipt benchmark.
+\end{itemize}
+
+\section{Final Remarks}
+This study demonstrated that a detection-first computer-vision pipeline can extract structured information from Khmer thermal receipts at low cost. It pairs Khmer-aware OCR with deterministic post-processing. The work fills a concrete gap in low-resource document understanding. The honest reporting of both strengths and limitations gives future Khmer receipt-processing research a foundation to build on.

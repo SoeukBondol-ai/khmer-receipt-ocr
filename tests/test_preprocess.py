@@ -29,9 +29,7 @@ def test_deskew_corrects_rotated_text():
         rotated = _rotate(_text_block(), applied)
         corrected, meta = preprocess(Image.fromarray(rotated))
         residual = abs(_text_angle(np.asarray(corrected)))
-        assert residual < 1.5, (
-            f"applied {applied}° → residual {residual}°"
-        )
+        assert residual < 1.5, f"applied {applied}° → residual {residual}°"
         assert meta["deskew_angle"] != 0.0
 
 

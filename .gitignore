@@ -8,3 +8,14 @@ runs/
 __pycache__/
 *.pyc
 receipt_invoice_ocr_survey_report.md
+
+# LaTeX build artifacts (thesis)
+academic/**/*.aux
+academic/**/*.log
+academic/**/*.out
+academic/**/*.toc
+academic/**/*.lof
+academic/**/*.lot
+academic/**/*.lol
+academic/**/*.pdf
+academic/**/missfont.log

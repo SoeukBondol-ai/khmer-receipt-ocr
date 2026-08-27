@@ -85,9 +85,7 @@ def test_total_mismatch_saves_boxes_with_receipt_flag(tmp_path):
     detections = [
         _det("Item", 2, 0.9, [30.0, 60.0, 110.0, 100.0], text="Milk"),
     ]
-    collector.record(
-        _image(), detections, _totals(matches=False), "receipt-2"
-    )
+    collector.record(_image(), detections, _totals(matches=False), "receipt-2")
     lines = _manifest_lines(tmp_path)
     assert len(lines) == 1
     assert lines[0]["receipt_flags"] == ["total_mismatch"]

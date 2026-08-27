@@ -20,11 +20,12 @@ class Settings(BaseSettings):
     yolo_model_path: Path = Path("model/E_Invoice_YOLO_Model_V3.pt")
     yolo_confidence_threshold: float = 0.25
 
-    # OCR: NextSpell (Kiri cloud) when credentials are set, else Tesseract.
+    # OCR Backends: hybrid, kiri, paddleocr, nextspell
+    ocr_default_backend: str = "hybrid"
+    paddle_model_dir: Path = Path("model/paddleocr/inference")
+    paddle_dict_path: Path = Path("model/paddleocr/dict_khmer.txt")
     nextspell_username: str = ""
     nextspell_secret_key: str = ""
-    tesseract_lang: str = "khm+eng"
-    tesseract_cmd: str = "tesseract"
 
     # Bucket storage (S3-compatible: AWS S3, GCS via HMAC, MinIO, R2, ...).
     # Uploads are skipped unless bucket_name is set. Requires boto3.

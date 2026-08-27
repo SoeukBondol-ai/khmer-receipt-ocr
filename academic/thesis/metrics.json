@@ -1,0 +1,220 @@
+{
+  "detection": {
+    "mAP50": 0.9126,
+    "mAP50_95": 0.566,
+    "per_class": {
+      "Date": 0.8058,
+      "InvoiceNumber": 0.9615,
+      "Item": 0.9766,
+      "MerchantName": 0.7387,
+      "Price": 0.9751,
+      "Quantity": 0.9481,
+      "TotalValue": 0.9821
+    }
+  },
+  "end_to_end": {
+    "invoice_number": 0.0,
+    "date": 0.0,
+    "total_value": 0.0,
+    "currency": 0.0,
+    "macro_accuracy": 0.0,
+    "n": 30
+  },
+  "ocr": {
+    "kiri": {
+      "InvoiceNumber": {
+        "n": 30,
+        "CER": 0.1634,
+        "WER": 3.7
+      },
+      "Date": {
+        "n": 30,
+        "CER": 0.1207,
+        "WER": 1.9
+      },
+      "TotalValue": {
+        "n": 30,
+        "CER": 0.1555,
+        "WER": 2.9333
+      },
+      "MerchantName": {
+        "n": 30,
+        "CER": 0.1329,
+        "WER": 2.8333
+      },
+      "Subtotal": {
+        "n": 30,
+        "CER": 0.2622,
+        "WER": 3.2667
+      },
+      "Tax": {
+        "n": 30,
+        "CER": 0.2556,
+        "WER": 2.2333
+      },
+      "Telephone": {
+        "n": 30,
+        "CER": 0.1472,
+        "WER": 1.7667
+      }
+    },
+    "paddleocr": {
+      "InvoiceNumber": {
+        "n": 30,
+        "CER": 0.0454,
+        "WER": 1.0333
+      },
+      "Date": {
+        "n": 30,
+        "CER": 0.1665,
+        "WER": 2.5
+      },
+      "TotalValue": {
+        "n": 30,
+        "CER": 0.0496,
+        "WER": 1.2
+      },
+      "MerchantName": {
+        "n": 30,
+        "CER": 0.4684,
+        "WER": 8.7333
+      },
+      "Subtotal": {
+        "n": 30,
+        "CER": 0.0433,
+        "WER": 0.8
+      },
+      "Tax": {
+        "n": 30,
+        "CER": 0.2709,
+        "WER": 2.3667
+      },
+      "Telephone": {
+        "n": 30,
+        "CER": 0.1333,
+        "WER": 1.6
+      }
+    },
+    "nextspell": {
+      "InvoiceNumber": {
+        "n": 30,
+        "CER": 0.0162,
+        "WER": 0.3667
+      },
+      "Date": {
+        "n": 30,
+        "CER": 0.0233,
+        "WER": 0.3667
+      },
+      "TotalValue": {
+        "n": 30,
+        "CER": 0.0136,
+        "WER": 0.2333
+      },
+      "MerchantName": {
+        "n": 30,
+        "CER": 0.0434,
+        "WER": 0.9
+      },
+      "Subtotal": {
+        "n": 30,
+        "CER": 0.0345,
+        "WER": 0.4333
+      },
+      "Tax": {
+        "n": 30,
+        "CER": 0.0773,
+        "WER": 0.6667
+      },
+      "Telephone": {
+        "n": 30,
+        "CER": 0.0083,
+        "WER": 0.1
+      }
+    }
+  },
+  "real_world": {
+    "n": 6,
+    "with_detections": 5,
+    "with_invoice_number": 1,
+    "with_date": 1,
+    "with_total": 1,
+    "with_line_items": 4,
+    "totals_match_true": 0,
+    "totals_match_false": 1,
+    "rows": [
+      {
+        "file": "doc_0d8b7756346c.jpg",
+        "n_detections": 8,
+        "invoice_number": "26ោ-19032/54",
+        "date_iso": null,
+        "merchant": "CHAO DOI COORគER & Bubbilee Yba",
+        "total_value": null,
+        "currency": null,
+        "n_line_items": 1,
+        "totals_match": null,
+        "ocr_backend": "hybrid"
+      },
+      {
+        "file": "doc_372f7860d1ed.jpg",
+        "n_detections": 5,
+        "invoice_number": null,
+        "date_iso": null,
+        "merchant": null,
+        "total_value": null,
+        "currency": null,
+        "n_line_items": 3,
+        "totals_match": null,
+        "ocr_backend": "hybrid"
+      },
+      {
+        "file": "doc_561bcfa37d80.jpg",
+        "n_detections": 22,
+        "invoice_number": null,
+        "date_iso": "2022-11-06",
+        "merchant": null,
+        "total_value": 96.0,
+        "currency": "KHR",
+        "n_line_items": 6,
+        "totals_match": false,
+        "ocr_backend": "hybrid"
+      },
+      {
+        "file": "doc_645031a333c7.png",
+        "n_detections": 0,
+        "invoice_number": null,
+        "date_iso": null,
+        "merchant": null,
+        "total_value": null,
+        "currency": null,
+        "n_line_items": 0,
+        "totals_match": null,
+        "ocr_backend": ""
+      },
+      {
+        "file": "doc_854386398535.png",
+        "n_detections": 1,
+        "invoice_number": null,
+        "date_iso": null,
+        "merchant": "BUN LENG S",
+        "total_value": null,
+        "currency": null,
+        "n_line_items": 0,
+        "totals_match": null,
+        "ocr_backend": "hybrid"
+      },
+      {
+        "file": "doc_b924d5d3dea3.jpg",
+        "n_detections": 1,
+        "invoice_number": null,
+        "date_iso": null,
+        "merchant": null,
+        "total_value": null,
+        "currency": null,
+        "n_line_items": 1,
+        "totals_match": null,
+        "ocr_backend": "hybrid"
+      }
+    ]
+  }
+}

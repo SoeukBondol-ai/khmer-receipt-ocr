@@ -109,13 +109,23 @@ fields).
 ### Where it sits in the pipeline
 
 ```
-OCR engine text → SpellingCorrectionService → corrected text → Extraction
-                    │
-                    └─ raw_response.spelling_corrections (evidence)
-                       raw_response.raw_text (original, for comparison)
+Preprocessed image
+    ↓
+DetectionAndOcrStage (YOLO → crop → OCR)
+    ↓
+FieldExtractorStage (Date, InvoiceNumber, MerchantName, TotalValue)
+    ↓
+SpatialTableStage (line item clustering → structured rows)
+    ↓
+TotalsValidationStage (cross-check totals)
+    ↓
+VlmFallbackStage (flag uncertain receipts for review)
 ```
 
-Disabled via `SPELLING_CORRECTION_ENABLED=false`.
+The spelling corrector logic (bilingual vocabulary + edit-distance matching)
+is described above but is not currently deployed as a separate pipeline stage.
+The hybrid OCR backend (Kiri for Khmer text, PaddleOCR for numbers) and YOLO
+confidence scoring provide complementary accuracy guarantees.
 
 ### Why this is publishable
 
@@ -166,7 +176,7 @@ UI can highlight uncertain values for the human.
 
 Menu items ("មីសាច់មាន់", "Chicken Fried Rice") cannot be enumerated in a
 dictionary. The extraction pipeline therefore works in three confidence
-tiers (see `_extract_line_items` in `extraction_service.py`):
+tiers (see `SpatialTableStage` in `app/pipeline/stages/spatial_table.py`):
 
 1. `qty x price [= amount]` rows → structured, `needs_review=False`
 2. `description + trailing amount` → structured, `needs_review=False`
@@ -243,14 +253,23 @@ exactly why the production design is a hybrid.
 
 ---
 
-## 5. Storage layout (per receipt, keyed by `document_id`)
+## 5. Storage layout
+
+### Local (per-receipt training data)
 
 ```
 storage/
-  uploads/{id}.jpg        # original image the user uploaded
-  preprocessed/{id}.png   # deskewed/enhanced (what OCR actually reads)
-  ocr_outputs/{id}.json   # raw OCR text + lines + spelling corrections
-  extractions/{id}.json   # structured fields (expense data)
-  layouts/{id}.json       # layout regions (YOLO/heuristic boxes)
-  corrections/{id}.json   # human corrections + original snapshot
+  training/<receipt_id>.jpg          # preprocessed receipt image
+  training/crops/<receipt_id>_<Class>_<n>.jpg  # each detection crop
+  training/manifest.jsonl            # append-only index (class, confidence, bbox, OCR text)
+  detections/hash_index.json         # perceptual-hash dedup registry
 ```
+
+### Bucket (S3-compatible, when `bucket_name` is set)
+
+```
+<bucket>/<prefix>/<receipt_id>/annotated.jpg   # YOLO annotated image
+<bucket>/<prefix>/<receipt_id>/result.json     # full ReceiptAnalysisResponse
+```
+
+The result JSON embeds the image key/URL, so either artifact can find its partner without a database.

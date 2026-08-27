@@ -169,9 +169,7 @@ class TrainingCollector:
             flags.add("total_mismatch")
         return sorted(flags)
 
-    def _detection_flags(
-        self, det: ReceiptDetection, ocr_available: bool
-    ) -> list[str]:
+    def _detection_flags(self, det: ReceiptDetection, ocr_available: bool) -> list[str]:
         """Per-box reasons this detection is worth reviewing."""
         reasons: list[str] = []
         if det.confidence < self.low_conf_threshold:

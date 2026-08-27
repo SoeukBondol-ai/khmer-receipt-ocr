@@ -64,6 +64,7 @@ def _resolve_extension(content_type: str | None, filename: str | None) -> str:
 @router.post("/analyze", response_model=ReceiptAnalysisResponse)
 def analyze_receipt(
     file: UploadFile = File(...),
+    ocr_backend: str | None = None,
     settings: Settings = Depends(get_settings_from_app),
     analyzer: ReceiptAnalyzer = Depends(get_receipt_analyzer),
     storage: BucketStorage = Depends(get_bucket_storage),
@@ -96,10 +97,12 @@ def analyze_receipt(
 
         if storage.enabled:
             response, annotated_jpeg = analyzer.analyze_with_artifacts(
-                tmp_path, receipt_id=receipt_id
+                tmp_path, receipt_id=receipt_id, ocr_backend=ocr_backend
             )
         else:
-            response = analyzer.analyze(tmp_path, receipt_id=receipt_id)
+            response = analyzer.analyze(
+                tmp_path, receipt_id=receipt_id, ocr_backend=ocr_backend
+            )
             annotated_jpeg = None
 
         response.receipt_id = receipt_id
@@ -116,9 +119,7 @@ def analyze_receipt(
             response.artifacts = storage.build_artifacts(receipt_id)
             result_json = response.model_dump_json().encode("utf-8")
             assert annotated_jpeg is not None
-            uploaded = storage.upload_artifacts(
-                receipt_id, annotated_jpeg, result_json
-            )
+            uploaded = storage.upload_artifacts(receipt_id, annotated_jpeg, result_json)
             if "error" in uploaded:
                 response.artifacts = {"error": uploaded["error"]}
             else:

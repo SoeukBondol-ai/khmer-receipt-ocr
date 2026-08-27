@@ -1,0 +1,127 @@
+\chapter{RELATED TECHNOLOGY}
+
+\section{Overview}
+This chapter lays the theoretical foundation for the methodology in the next chapter. It introduces the key techniques used in this work. These include optical character recognition (OCR), object detection with the YOLO family, image preprocessing for degraded thermal prints, document layout analysis, and the extraction and validation rules that turn raw text into structured fields. Each section describes what a technique is and how it works. The concrete way these techniques form a working pipeline is deferred to the methodology chapter.
+
+\section{Optical Character Recognition (OCR)}
+Optical character recognition converts an image of text into a machine-readable string. Modern OCR systems split this task into two stages. \textit{Text detection} localizes where text appears in an image. \textit{Text recognition} transcribes the characters inside each detected region.
+
+\subsection{Text Detection}
+Text detection identifies the regions of an image that contain text, typically as word- or line-level bounding boxes.
+
+\paragraph{CRAFT.} The Character Region Awareness for Text detection (CRAFT) model predicts two scores per pixel. These are a \textit{character region score} and an \textit{affinity score}. CRAFT does not detect whole words directly. The character score marks pixels that belong to individual characters. The affinity score marks the space between adjacent characters, so nearby characters can be linked into a word. This character-level granularity makes CRAFT robust to curved, rotated, or irregularly spaced text. It localizes the building blocks of a word and assembles them, rather than assuming a rigid word box. For documents such as receipts, where text lines are often tilted, this approach is more forgiving than whole-word detectors.
+
+\paragraph{YOLO-based text detection.} Text detection can also be framed as ordinary object detection. A detector is trained to output the bounding box of each word or line, exactly as it would for any other object. YOLO models are popular for this because they run in real time and regress boxes directly \cite{ultralytics}. The drawback is that word-level boxes assume text appears in well-separated, roughly rectangular units. This is only partly true for Khmer receipts.
+
+\paragraph{Khmer-specific challenges.} Khmer text poses additional difficulty for detection. It is an abugida. Dependent vowels and subscript consonants stack above, below, and around a base consonant. This produces a non-linear vertical extent within a single "word". Khmer also has no explicit word delimiters. The notion of a clean word-level bounding box is therefore weaker than in Latin scripts. Detectors must tolerate variable line heights and compact, densely packed text without over-segmenting.
+
+\subsection{Text Recognition}
+Given a cropped text region, recognition transcribes it into characters.
+
+\paragraph{CRNN.} The Convolutional Recurrent Neural Network (CRNN) is the classic sequence-recognition architecture. A convolutional network extracts a feature map from the input image. It then collapses the vertical dimension so that each column becomes a feature vector. This converts the image into a sequence of frame features read left to right. A recurrent network, typically a bidirectional LSTM, models the sequence and predicts a character distribution per frame. The input has no per-character alignment labels. A Connectionist Temporal Classification (CTC) layer therefore decodes the frame predictions into the most probable character string. This lets the network learn where characters start and end without explicit segmentation. The CNN + RNN + CTC design remains the backbone of many lightweight recognizers.
+
+\paragraph{Attention-based recognizers.} A more expressive family replaces the CTC head with a sequence-to-sequence decoder with attention. An encoder summarizes the image features, and a decoder generates the output string one character at a time, attending to the relevant spatial region for each output step. Attention recognizers handle long text and arbitrary character order more flexibly than CTC but are computationally heavier.
+
+\paragraph{Transformer-based recognizers.} The most recent recognizers, such as PaddleOCR's \texttt{SVTR\_HGNet}, replace the recurrent and attention components with a vision Transformer. The image is split into patches, encoded by self-attention, and decoded into characters. These models achieve state-of-the-art accuracy and are the backbone of modern OCR systems such as PaddleOCR \cite{paddleocr}.
+
+\paragraph{Tesseract.} Tesseract is a long-standing open-source engine. It uses an LSTM-based recognizer with a line-finding stage and per-language character models. It is widely used and provides an official Khmer trained-data file. Its accuracy on Khmer, however, improves markedly with fine-tuning on Khmer fonts \cite{KhmerOCRFinetune}. It remains a useful baseline against which neural recognizers are compared.
+
+\paragraph{Khmer-specific challenges.} Recognizing Khmer is harder than recognizing Latin scripts for two reasons. First, the script is structurally complex. A single consonant cluster may carry multiple stacked subscripts and vowel diacritics. The visual-to-Unicode mapping is therefore many-to-one and position-sensitive. Second, Khmer is severely under-resourced. Training corpora and pre-trained recognizers are scarce. Mainstream engines either omit Khmer or require custom character dictionaries. This motivates Khmer-aware engines and a fine-tuned recognizer with a full Khmer dictionary, as described in the methodology.
+
+\subsection{OCR Evaluation Metrics}
+OCR accuracy is measured by comparing the recognized string against a ground-truth reference.
+
+\paragraph{Character Error Rate (CER).} CER is the minimum number of single-character edits needed to transform the prediction into the reference, divided by the reference length. With $S$, $D$, and $I$ the substitution, deletion, and insertion counts and $N$ the number of reference characters:
+
+\begin{equation}
+\text{CER} = \frac{S + D + I}{N}
+\end{equation}
+
+\paragraph{Word Error Rate (WER).} WER is the same Levenshtein-based measure applied at the word level rather than the character level:
+
+\begin{equation}
+\text{WER} = \frac{S_w + D_w + I_w}{N_w}
+\end{equation}
+
+where the subscript $w$ denotes word-level counts. CER reflects raw recognition quality and is sensitive to small character confusions. WER reflects whether whole words survive intact. Both matter for receipts. A low CER with a high WER indicates many near-miss words that may still corrupt a price or an invoice number. Downstream extraction consumes recognized text, so OCR errors propagate directly into field-level accuracy. For this reason, recognition quality is reported per engine alongside detection and extraction metrics.
+
+\section{Object Detection with YOLO}
+\subsection{Evolution of YOLO}
+The "You Only Look Once" (YOLO) family has become the dominant real-time object detector. It is also the standard tool for receipt field detection \cite{ultralytics}. The progression from YOLOv5 through YOLOv8 to YOLOv11 shows a steady refinement of accuracy and speed. YOLOv5 established the modern PyTorch training framework with a CSPDarknet backbone and PANet neck. It also popularized accessible training and export. YOLOv8 introduced an anchor-free formulation and a decoupled head with separate branches for classification and box regression. It also added the C2f feature-extraction module, which improved both accuracy and efficiency. YOLOv11, the current release, refines the backbone with C3k2 blocks and a C2PSA attention module. This improves feature representation while remaining CPU-feasible. This project uses YOLOv11 because it offers the best accuracy-to-cost ratio on modest, CPU-only hardware. That is a hard constraint for the target deployment.
+
+\subsection{YOLO Architecture Overview}
+A modern YOLO detector has three conceptual stages, shown in Figure~\ref{fig:yoloarch}. The \textit{backbone} is a convolutional network. It extracts progressively more abstract features from the input image, halving spatial resolution while increasing channel depth. The \textit{neck} is a feature-pyramid network (PAN-FPN). It fuses features across scales so that both small and large objects are represented. The \textit{head} produces the final predictions. In a decoupled head, one branch predicts the class probability for each location and a second regresses the bounding-box offsets. Modern YOLO variants are anchor-free. They do not predict offsets from a fixed set of anchor boxes. Instead, they directly regress box coordinates relative to a grid cell. This simplifies training and generalizes better to unusual shapes such as elongated receipt fields.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        node distance=0.7cm,
+        block/.style={rectangle, draw, rounded corners, minimum height=0.9cm, minimum width=4.4cm, align=center, fill=gray!5},
+        arrow/.style={-stealth, thick}
+    ]
+    \node[block] (in) {Input image\\$W \times H \times 3$};
+    \node[block, below=of in] (bb) {Backbone\\CSPDarknet / C2f feature extraction};
+    \node[block, below=of bb] (neck) {Neck\\PAN-FPN feature pyramid};
+    \node[block, below=of neck] (head) {Decoupled head\\classification + regression};
+    \node[block, below=of head] (out) {Predictions\\box + class + confidence};
+    \draw[arrow] (in) -- (bb);
+    \draw[arrow] (bb) -- (neck);
+    \draw[arrow] (neck) -- (head);
+    \draw[arrow] (head) -- (out);
+    \end{tikzpicture}
+    \caption{Simplified YOLO architecture: the backbone extracts features, the neck fuses multi-scale maps, and the decoupled head predicts class and bounding-box regression.}
+    \label{fig:yoloarch}
+\end{figure}
+
+\subsection{Detection Metrics}
+Detection quality is evaluated by comparing predicted boxes against ground-truth boxes.
+
+\paragraph{Intersection over Union (IoU).} IoU quantifies the overlap between a predicted box and a ground-truth box:
+
+\begin{equation}
+\text{IoU} = \frac{\text{area}(P \cap G)}{\text{area}(P \cup G)}
+\end{equation}
+
+where $P$ is the predicted box and $G$ the ground-truth box. A prediction is considered correct if its IoU with a ground-truth box exceeds a threshold (typically $0.5$).
+
+\paragraph{Precision, Recall, and F1.} Precision is the fraction of predictions that are correct: $\text{Precision} = TP/(TP + FP)$. Recall is the fraction of ground-truth objects that are found: $\text{Recall} = TP/(TP + FN)$. Here $TP$, $FP$, and $FN$ are true positives, false positives, and false negatives. The F1 score is their harmonic mean: $F1 = 2\,PR/(P+R)$. It gives a single number when precision and recall must be balanced.
+
+\paragraph{Mean Average Precision (mAP).} Average Precision (AP) is the area under the precision--recall curve for one class. mAP averages AP over all classes. Two thresholds are reported. \textbf{mAP@50} uses a single IoU threshold of $0.5$ and reflects whether a field is found at all. \textbf{mAP@50:95} averages AP over IoU thresholds from $0.5$ to $0.95$ in steps of $0.05$. It reflects how precisely boxes are localized. Both matter for this project. A field can be found with high mAP@50 yet cropped too loosely to OCR cleanly. mAP@50:95 measures the localization tightness that downstream OCR depends on. Per-class AP is reported separately because field classes differ in difficulty. A stable field such as \textit{TotalValue} behaves differently from a variable one such as \textit{MerchantName}.
+
+\section{Image Preprocessing Techniques}
+Thermal receipts degrade in predictable ways. These include tilted captures, faint or faded print, banding, and small font sizes. Preprocessing corrects these defects before detection and OCR.
+
+\subsection{Deskewing}
+Photographed receipts are frequently rotated. Deskewing detects the dominant orientation of text lines and counter-rotates the image. The Hough transform maps edge points into a parameter space of lines. The peak in this space corresponds to the dominant text baseline, whose angle gives the skew. An affine rotation then corrects the tilt without distorting content. This is the standard, inexpensive geometric fix documented in the receipt-rectification literature \cite{Whittaker2023}. It keeps detected boxes and their OCR crops geometrically consistent.
+
+\subsection{Upscaling and Contrast Enhancement}
+Small or low-resolution crops are upscaled with bicubic interpolation. This estimates new pixels as a smooth cubic function of neighboring pixels. It preserves edge detail better than nearest-neighbor or bilinear methods. For contrast, Contrast Limited Adaptive Histogram Equalization (CLAHE) equalizes the histogram within small local tiles rather than globally. It also clips the histogram to prevent noise from being over-amplified. This makes faint thermal print more legible while avoiding the harsh amplification of global equalization. Together, upscaling and CLAHE target the two dominant failure modes of thermal receipts: small text and washed-out contrast. As a result, faint characters survive into the OCR stage.
+
+\section{Document Layout Analysis}
+Layout analysis determines the spatial and logical structure of a document: where the fields are and how they relate.
+
+\subsection{Geometric Approaches}
+Classical layout analysis is geometric. Bounding-box reasoning groups nearby text boxes into fields and tables using spatial proximity and alignment. Projection profiles record the histogram of ink density along a row or column. They reveal text lines and reading order: a blank horizontal band separates rows, and peaks mark columns. These methods are fast, interpretable, and require no training. They do, however, assume regular layouts. They degrade on receipts whose fields shift position, wrap, or overlap. This is exactly the variability found across Khmer merchants.
+
+\subsection{Transformer-Based Approaches}
+Layout-aware transformers jointly model text, position, and visual appearance. LayoutLM embeds each text token with a word embedding, a 2D position embedding, and a visual embedding from the corresponding image region. It then feeds the concatenation into a Transformer \cite{survey}. LayoutLMv3 unifies the three modalities more tightly. It masks both text and image patches within a single pre-training objective, learning cross-modal alignment directly. These models achieve state-of-the-art results on document benchmarks. They are the reference approach for key-information extraction \cite{survey}. Their drawback for this project is practical. They are memory- and compute-heavy. Their pre-trained models are English-centric with no Khmer support. This makes them unsuitable for a 1 GB RAM, CPU-only deployment. They still serve as a valuable learned baseline against which the lightweight detection-first pipeline is compared.
+
+\section{Information Extraction and Post-Processing}
+Once OCR produces text and boxes, deterministic rules structure the output into fields.
+
+\subsection{Rule-Based Extraction}
+\paragraph{Regular expressions.} Patterns with a fixed format, such as dates, invoice numbers, and monetary amounts, are matched with regular expressions. A regex encodes the syntactic shape of a field, for example a date as digits and separators. It both extracts and validates candidate strings. It also rejects plausible-looking but malformed values.
+
+\paragraph{Bilingual label dictionaries.} Receipts mix Khmer and English labels. For example, \textit{Total} and \textit{Date} appear alongside their Khmer equivalents. A bilingual label dictionary maps both scripts to a canonical field. A value is then attached to the correct field regardless of which language printed the label. This dictionary is central to Khmer--English receipts, where the same field appears under multiple surface labels.
+
+\paragraph{Khmer digit normalization.} Khmer uses its own numeral digits at Unicode code points U+17E0--U+17E9. These are visually distinct from ASCII digits. Before any arithmetic or parsing, Khmer digits are normalized to their ASCII equivalents. This ensures numeric operations and comparisons behave correctly on values printed in either numeral system.
+
+\subsection{Validation Techniques}
+\paragraph{Arithmetic validation.} A receipt's declared total is cross-checked against the sum of its line-item totals. Each line-item total is computed as quantity times price. When the two agree within a tolerance, the extraction is internally consistent. A mismatch flags a probable OCR or grouping error that would otherwise pass silently.
+
+\paragraph{Confidence thresholding.} Detections and recognitions below a confidence threshold are flagged for review rather than trusted. This surfaces uncertainty honestly. It also routes low-confidence receipts to a secondary verification pass.
+
+\paragraph{Perceptual hashing.} To deduplicate repeat uploads, an image is reduced to a compact perceptual hash. This hash is similar for visually similar images. Identical receipts that are re-uploaded or re-photographed share a hash. They can be recognized as duplicates, avoiding redundant processing.
+
+\section*{Summary}
+This chapter laid out the theoretical building blocks of the project. These include detection- and recognition-stage OCR with Khmer-specific considerations, the YOLO detection family and its metrics, geometric preprocessing for degraded thermal prints, layout analysis spanning geometric and transformer-based approaches, and rule-based extraction with validation. The next chapter assembles these technologies into a concrete, working pipeline. That pipeline covers preprocessing, YOLOv11 layout detection, Khmer-aware OCR, deterministic field and line-item extraction, and totals validation. The chapter describes how each is implemented and evaluated.

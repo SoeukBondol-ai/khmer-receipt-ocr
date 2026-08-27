@@ -1,97 +1,169 @@
-# Architecture: The Fast Khmer-Doc Pipeline
+# Architecture: Modular Document Pipeline
 
 ```
-                          ┌─────────────────────────────────────────────┐
-                          │ POST /api/v1/documents/{id}/ocr            │
-                          └──────────────────┬──────────────────────────┘
-                                             ▼
-┌──────────────────────────────────────────────────────────────────────────┐
-│ 1. PREPROCESS  (preprocessing_service.py · OpenCV + pymupdf · ~ms)     │
-│    PDF → PNG (200 dpi) · deskew (minAreaRect) · median+CLAHE ·         │
-│    optional Otsu binarize  →  storage/preprocessed/{id}.png            │
-└──────────────────────────────────────────────────────────────────────────┘
-                                             ▼
-┌──────────────────────────────────────────────────────────────────────────┐
-│ 2. OCR  (OCR_BACKEND=auto|kiri|tesseract)                               │
-│    Kiri/NextSpell cloud  ── Khmer-native, needs API keys                │
-│    Tesseract khm+eng     ── local, bbox lines, zero cost                │
-│    output: {text, lines:[{text, confidence, bbox?}]}                    │
-│    → storage/ocr_outputs/{id}.json                                      │
-└──────────────────────────────────────────────────────────────────────────┘
-                                             ▼
-┌──────────────────────────────────────────────────────────────────────────┐
-│ 3. LAYOUT  (layout_detector_type=mock|heuristic|yolo)                    │
-│    heuristic: cluster OCR line bboxes by whitespace gaps →               │
-│    header / table / total_section / form_field / footer                  │
-│    yolo: ultralytics model (Phase 2)                                     │
-│    → storage/layouts/{id}.json                                           │
-└──────────────────────────────────────────────────────────────────────────┘
-                                             ▼
-┌──────────────────────────────────────────────────────────────────────────┐
-│ 4. EXTRACTION  (extraction_service.py — Glean-style candidates)          │
-│    bilingual label dictionary (ថ្ងៃ=date, សរុប=total, ពន្ធ=tax …)         │
-│    Khmer digit normalization (០-៩→0-9) · Khmer calendar dates            │
-│    label→value pairing (inline / next-line) · fuzzy OCR-typo matching    │
-│    evidence_text/region + needs_review (confidence threshold)            │
-│    arithmetic validation (total = subtotal + tax − discount)             │
-│    → storage/extractions/{id}.json                                       │
-└──────────────────────────────────────────────────────────────────────────┘
+POST /api/v1/analyze
+         │
+         ▼
+┌──────────────────────────────────────────────────────────────────────────────────────┐
+│ 1. RECTIFICATION  (app/pipeline/stages/rectification.py)                   │
+│    Loads image, runs perspective warp + deskew + upscale + contrast        │
+│    via app/services/preprocess.py.  Sets context.processed_image.          │
+└──────────────────────────────────────────────────────────────────────────────────────┘
+         │
+         ▼
+┌──────────────────────────────────────────────────────────────────────────────────────┐
+│ 2. DETECTION + OCR  (app/pipeline/stages/detection.py)                     │
+│    YOLOv11 V3 model (7 classes) on processed image → bounding boxes.       │
+│    Crops each box, runs OCR via app/services/ocr.py                        │
+│    (multi-backend: hybrid | kiri | paddleocr | nextspell) → text.          │
+│    Sets context.detections + context.annotated_image.                       │
+└──────────────────────────────────────────────────────────────────────────────────────┘
+         │
+         ▼
+┌──────────────────────────────────────────────────────────────────────────────────────┐
+│ 3. FIELD EXTRACTOR  (app/pipeline/stages/field_picker.py)                  │
+│    Picks Date, InvoiceNumber, MerchantName, TotalValue from detections.     │
+│    Normalizes dates to ISO 8601 via app/services/dates.py.                  │
+│    Sets context.date, context.invoice_number, context.merchant_name,         │
+│    context.total_value, context.date_iso.                                   │
+└──────────────────────────────────────────────────────────────────────────────────────┘
+         │
+         ▼
+┌──────────────────────────────────────────────────────────────────────────────────────┐
+│ 4. SPATIAL TABLE  (app/pipeline/stages/spatial_table.py)                    │
+│    Clusters Item/Price/Quantity detections into 2D rows via vertical        │
+│    mid-line overlap projection. Merges multi-line items, deduplicates,       │
+│    computes line_total = qty × price with currency.                          │
+│    Sets  context.line_items.                                                │
+└──────────────────────────────────────────────────────────────────────────────────────┘
+         │
+         ▼
+┌──────────────────────────────────────────────────────────────────────────────────────┐
+│ 5. TOTALS VALIDATION  (app/pipeline/stages/totals_validation.py)            │
+│    Cross-checks Σ(line totals) against TotalValue via app/services/amounts.py│
+│    Detects currency mismatches.                                              │
+│    Sets context.totals (matches, tolerance, warnings).                       │
+└──────────────────────────────────────────────────────────────────────────────────────┘
+         │
+         ▼
+┌──────────────────────────────────────────────────────────────────────────────────────┐
+│ 6. VLM FALLBACK  (app/pipeline/stages/vlm_fallback.py)                      │
+│    Flags receipts for secondary verification when: total mismatches,        │
+│    low-confidence detections, missing critical fields (TotalValue, Date,     │
+│    InvoiceNumber). Records flags in context.metadata + context.warnings.      │
+└──────────────────────────────────────────────────────────────────────────────────────┘
+         │
+         ▼
+   ReceiptAnalysisResponse + annotated JPEG
 ```
+
+## Orchestration
+
+`app/pipeline/orchestrator.py` → `DocumentPipelineOrchestrator` runs all 6 stages
+sequentially against a `PipelineContext` (defined in `app/pipeline/base.py`), which
+holds mutable state passed down the chain.
+
+`app/services/receipt_analyzer.py` → `ReceiptAnalyzer` wires the orchestrator with a
+lazily-loaded YOLO model + `OcrEngine`, exposes `analyze()` and
+`analyze_with_artifacts()` for the API.
 
 ## Module map
 
 | Module | Responsibility |
 |---|---|
-| `app/services/preprocessing_service.py` | deskew/enhance/rasterize, caches per-document PNG |
-| `app/services/nextspell_service.py` | Kiri cloud OCR backend (`source="nextspell"`) |
-| `app/services/tesseract_service.py` | local Tesseract backend (`source="tesseract"`), bbox lines |
-| `app/services/ocr_pipeline.py` | orchestrates preprocess → OCR, error envelope, caching |
-| `app/services/layout_service.py` | `MockLayoutDetector` · `HeuristicLayoutDetector` · `YOLOLayoutDetector` |
-| `app/services/extraction_service.py` | candidate generation + scoring for all fields |
-| `app/services/extraction_pipeline.py` | reads OCR JSON → extraction JSON |
-| `app/services/correction_service.py` | human-in-the-loop corrections (fixes the evidence-schema bug) |
-| `app/api/deps.py` | backend factory (`get_ocr_service`), detector selection |
-| `app/schemas/` | Pydantic contracts incl. `PreprocessingInfo`, evidence fields, `LineItem` |
+| `app/pipeline/base.py` | `PipelineContext` (shared mutable state) + `PipelineStage` (ABC) |
+| `app/pipeline/orchestrator.py` | `DocumentPipelineOrchestrator` — runs stages sequentially |
+| `app/pipeline/stages/rectification.py` | `RectificationStage` — load image, deskew/perspective warp |
+| `app/pipeline/stages/detection.py` | `DetectionAndOcrStage` — YOLO detection → crop → OCR per box |
+| `app/pipeline/stages/field_picker.py` | `FieldExtractorStage` — pick date/invoice/merchant/total from detections |
+| `app/pipeline/stages/spatial_table.py` | `SpatialTableStage` — 2D row clustering → ReceiptLineItems |
+| `app/pipeline/stages/totals_validation.py` | `TotalsValidationStage` — cross-check Σ(line totals) vs TotalValue |
+| `app/pipeline/stages/vlm_fallback.py` | `VlmFallbackStage` — flag uncertain receipts for secondary verification |
+| `app/services/receipt_analyzer.py` | `ReceiptAnalyzer` — entry point that wires pipeline + lazy YOLO + OCR |
+| `app/services/ocr.py` | `OcrEngine` — multi-backend (hybrid/kiri/paddleocr/nextspell) |
+| `app/services/labels.py` | YOLO class definitions (7 classes) + line-item class set |
+| `app/services/amounts.py` | `parse_amount`, `looks_like_amount`, `parse_quantity`, `validate_totals` |
+| `app/services/dates.py` | `date_iso`, `is_date_like` — Khmer date parsing + ISO normalization |
+| `app/services/preprocess.py` | `preprocess` — deskew, perspective warp, upscale, contrast boost |
+| `app/services/perceptual.py` | `dhash` + `HashRegistry` — perceptual hash deduplication |
+| `app/services/training.py` | `TrainingCollector` — active-learning: save low-confidence detections as training data |
+| `app/services/storage.py` | `BucketStorage` — S3-compatible upload of annotated JPEG + result JSON |
+| `app/services/imaging.py` | `jpeg_bytes`, `blank_image` — shared image helpers |
+| `app/api/deps.py` | DI cache for `ReceiptAnalyzer`, `HashRegistry`, `BucketStorage` |
+| `app/schemas/receipt.py` | Pydantic models for all receipt schemas |
 
 ## Key design decisions
 
-1. **Backend-agnostic OCR contract.** Both OCR services return
-   `{"text", "raw_response": {"lines": [{text, confidence, bbox?}]}}`.
-   The extraction stage never knows (or cares) which engine produced the
-   text. Swap engines by env var only.
+1. **Modular pipeline pattern.** Each stage is a `PipelineStage` subclass with a
+   single `process(context) → context` method. Stages are composable, testable in
+   isolation, and can be reordered or replaced.
 
-2. **Caching at every stage.** OCR / layout / extraction JSON are keyed by
-   `document_id`; `force=true` re-runs. Preprocessed PNGs are reused.
+2. **Hybrid OCR routing.** `OcrEngine._run_hybrid()` routes Khmer text fields
+   (MerchantName, Item) → Kiri-OCR and numeric fields (Price, Quantity, Date,
+   InvoiceNumber, TotalValue) → PaddleOCR for speed. Falls back through available
+   backends when a backend returns nothing.
 
-3. **Everything runs in `asyncio.to_thread`.** CPU/IO work (OpenCV,
-   Tesseract, Kiri HTTP) never blocks the event loop — single worker OK.
+3. **Single request, single call.** `POST /api/v1/analyze` returns the complete
+   structured result in one response. No multi-step flow.
 
-4. **Failure is an envelope, not a crash.** OCR errors become
-   `{"text": "OCR Failed: …"}` — the API stays up, the UI shows the error.
+4. **Lazy model loading.** YOLO model + all OCR backends are lazily initialized on
+   first use so server startup stays fast. `deps.py` caches with `@lru_cache`.
 
-5. **1 GB RAM budget.** No torch, no transformers in the default path.
-   `ultralytics`/`paddleocr` are opt-in extras for Phase 2/3 experiments.
+5. **Failure is an envelope, not a crash.** Missing OCR backends return
+   `ocr_available=False` instead of 500 errors. Storage upload failures never fail
+   the request.
+
+6. **Deduplication via perceptual hashing.** Identical receipts re-uploaded return
+   `duplicate_of` pointing to the original `receipt_id`. Hash index in
+   `storage/detections/hash_index.json`.
 
 ## Configuration (`.env`)
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `OCR_BACKEND` | `auto` | `kiri` / `tesseract` / `auto` (Kiri if credentials else Tesseract) |
-| `TESSERACT_LANG` | `khm+eng` | languages passed to Tesseract |
-| `PREPROCESSING_ENABLED` | `true` | deskew+enhance before OCR |
-| `DESKEW_ENABLED` | `true` | geometric skew correction |
-| `BINARIZE_ENABLED` | `false` | Otsu binarization (opt-in) |
-| `PDF_DPI` | `200` | PDF→PNG resolution |
-| `LAYOUT_DETECTOR_TYPE` | `mock` | `mock` / `heuristic` / `yolo` |
-| `REVIEW_CONFIDENCE_THRESHOLD` | `0.7` | fields below this get `needs_review=true` |
+| `yolo_model_path` | `model/E_Invoice_YOLO_Model_V3.pt` | path to trained YOLOv11 weights |
+| `yolo_confidence_threshold` | `0.25` | minimum YOLO detection confidence |
+| `ocr_default_backend` | `hybrid` | `hybrid` / `kiri` / `paddleocr` / `nextspell` |
+| `paddle_model_dir` | `model/paddleocr/inference` | PaddleOCR inference config + weights directory |
+| `paddle_dict_path` | `model/paddleocr/dict_khmer.txt` | PaddleOCR character dictionary |
+| `nextspell_username` | `""` | NextSpell cloud OCR API username |
+| `nextspell_secret_key` | `""` | NextSpell cloud OCR API secret |
+| `preprocess_enabled` | `true` | deskew + perspective warp + contrast before detection |
+| `hash_index_path` | `storage/detections/hash_index.json` | perceptual hash dedup index |
+| `hash_threshold` | `8` | max Hamming distance (of 64 bits) for "same receipt" |
+| `training_dir` | `storage/training` | active-learning output directory |
+| `training_enabled` | `true` | collect low-confidence detections as training data |
+| `low_conf_threshold` | `0.6` | confidence below which a detection is flagged for training |
+| `bucket_name` | `""` | S3 bucket name (empty disables bucket storage) |
+| `bucket_region` | `""` | S3 region |
+| `bucket_endpoint_url` | `""` | S3 endpoint (set for GCS/MinIO/R2) |
+| `bucket_prefix` | `e-invoice` | object key prefix in the bucket |
+| `max_upload_mb` | `15` | max upload size in megabytes |
+| `cors_origins` | `http://localhost:3000,...` | comma-separated allowed origins |
+| `api_v1_prefix` | `/api/v1` | API version prefix |
+| `app_name` | `KhmerDocAI` | FastAPI title |
+| `app_env` | `local` | deployed environment label |
 
-## Tesseract local setup (one-time)
+## Active-Learning (TrainingCollector)
 
-```bash
-# Arch
-sudo pacman -S tesseract tesseract-data-khm
-# Debian/Ubuntu
-sudo apt install tesseract-ocr tesseract-ocr-khm
-# then
-cd backend && uv sync
-```
+`app/services/training.py` implements `TrainingCollector`, which saves evidence for
+low-confidence / failed receipts under `storage/training/`. When flagged, saves:
+
+- `<receipt_id>.jpg` — the (preprocessed) receipt image
+- `crops/<receipt_id>_<Class>_<n>.jpg` — each detection's crop
+- `manifest.jsonl` — append-only index with class, confidence, bbox, OCR text
+
+Companion scripts: `scripts/review_labels.py`, `scripts/export_training_data.py`,
+`scripts/finetune.py`.
+
+## Bucket Storage
+
+`app/services/storage.py` implements `BucketStorage`, an S3-compatible uploader
+(AWS S3, GCS via HMAC, MinIO, Cloudflare R2). Constructed with empty
+`bucket_name=""` to disable. When enabled, each `receipt_id` pairs an annotated
+JPEG and result JSON:
+
+    <prefix>/<receipt_id>/annotated.jpg
+    <prefix>/<receipt_id>/result.json
+
+The JSON embeds the image key/URL, so either artifact can find its partner.

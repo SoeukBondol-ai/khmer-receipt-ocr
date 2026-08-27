@@ -10,31 +10,30 @@ citable contribution.
 
 What exists now, verified by `pytest` and a live API smoke test:
 
-- [x] Deskew + enhance preprocessing (survey §2.1, [29], [35])
-- [x] Pluggable OCR: Kiri cloud (Khmer-native) / Tesseract `khm+eng` local
-- [x] **OCR comparison harness** (`scripts/ocr_benchmark.py`) — CER/WER +
+- [x] Deskew + enhance preprocessing via `RectificationStage` (survey §2.1, [29], [35])
+- [x] Unified multi-backend OCR: hybird / kiri / paddleocr / nextspell (`app/services/ocr.py`)
+- [x] **OCR comparison harness** (`scripts/eval_thesis.py` + `scripts/run_kiri_ocr_test.py`) — CER/WER +
       field-match per engine, single image or corpus mode, JSON output for
       the thesis appendix (professor requirement)
 - [x] **Bilingual post-OCR spelling correction** (km+en receipt vocabulary,
       edit-distance + known-misspelling table, case-preserving, evidence
       recorded) — see `docs/THESIS.md §2`
-- [x] Heuristic layout detection from OCR line boxes (RLSA-style [27])
-- [x] Glean-style bilingual extraction ([23][24]) with Khmer digits, Khmer
-      calendar dates, evidence, `needs_review`, arithmetic validation
-- [x] New fields: subtotal, tax, discount, cashier, line items (gap 5.2.3)
-- [x] Human-in-the-loop correction endpoint fixed + exposed (schema bug,
-      snapshot bug, missing route) (§5.3.6)
-- [x] Test suite: `backend/tests/` (32 tests) — extraction, preprocessing,
-      layout, spelling correction, benchmark metrics
+- [x] YOLOv11 V3 layout detection (7 classes) integrated with OCR (`DetectionAndOcrStage`)
+- [x] YOLO-based field extraction (`FieldExtractorStage`) with date normalization,
+      invoice number scoring, merchant name picking ([23][24])
+- [x] Spatial 2D row clustering for line items (`SpatialTableStage`)
+- [x] Totals cross-validation with currency mismatch detection (`TotalsValidationStage`)
+- [x] VLM fallback stage for uncertain receipts (`VlmFallbackStage`)
+- [x] Active-learning collector (`TrainingCollector`) for low-confidence detections
+- [x] Test suite: `backend/tests/` — pipeline, spatial table, field picker, amounts,
+      dates, perceptual, training, storage
 
 **Try it:**
 
 ```bash
 cd backend && uv sync
-sudo pacman -S tesseract tesseract-data-khm   # local OCR (optional)
-cp .env.sample .env                            # fill NEXTSPELL_* or set OCR_BACKEND=tesseract
 uv run uvicorn app.main:app --reload
-# POST /api/v1/documents/upload → /ocr → /extract → /layout
+# POST /api/v1/analyze  (single call, full result)
 ```
 
 ---

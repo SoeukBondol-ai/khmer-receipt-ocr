@@ -1,0 +1,126 @@
+\chapter{METHODOLOGY}
+
+\section{Overview of Methodology}
+This chapter describes the full methodology for Khmer thermal-receipt layout detection and information extraction. The system uses a detection-first pipeline. A YOLOv11 detector first localizes the semantic regions of a receipt. Each region is then cropped and read by a Khmer-aware OCR engine. Finally, deterministic post-processing structures the output. The pipeline runs as a modular FastAPI service. Its stages are rectification, detection and OCR, field extraction, spatial table grouping, totals validation, and an optional VLM fallback. The architecture is summarized in Figure~\ref{fig:pipeline}.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        node distance=0.8cm,
+        block/.style={rectangle, draw, rounded corners, minimum height=1cm, minimum width=3.6cm, align=center, fill=gray!5},
+        arrow/.style={-stealth, thick}
+    ]
+    \node[block] (in) {Upload image\\(JPEG / PNG)};
+    \node[block, below=of in] (rect) {Rectification\\deskew / upscale / contrast};
+    \node[block, below=of rect] (det) {YOLOv11 detection\\7 field classes};
+    \node[block, below=of det] (ocr) {Region OCR\\(parallel, retry)};
+    \node[block, below=of ocr] (ext) {Field + line-item\\extraction};
+    \node[block, below=of ext] (val) {Totals validation\\+ VLM fallback};
+    \node[block, below=of val] (out) {Structured JSON};
+    \draw[arrow] (in) -- (rect);
+    \draw[arrow] (rect) -- (det);
+    \draw[arrow] (det) -- (ocr);
+    \draw[arrow] (ocr) -- (ext);
+    \draw[arrow] (ext) -- (val);
+    \draw[arrow] (val) -- (out);
+    \end{tikzpicture}
+    \caption{Overall pipeline for Khmer thermal-receipt extraction.}
+    \label{fig:pipeline}
+\end{figure}
+
+\section{Data Collection and Synthesis}
+No public dataset of Khmer thermal receipts exists. The training and evaluation data were therefore assembled from two sources.
+
+\subsection{Real Merchant Receipts}
+Real receipts were collected from coffee shops, retail stores, and other local businesses. Permission was obtained for research use. The set contains 26 photographed receipts. These images serve as the real-world evaluation set. They lack ground-truth transcriptions. For this reason they are used only for qualitative assessment and extraction-statistics reporting, not for CER/F1 scoring.
+
+\subsection{Synthetic Receipt Generation}
+A template-based synthetic receipt generator was built to bootstrap training where no labeled data exists. It renders bilingual (Khmer--English) receipts with domain randomization. This covers random merchant names, items, quantities, prices, totals, invoice numbers, and dates. The generator emits pixel-accurate ground truth for every artifact:
+
+\begin{itemize}
+    \item the full receipt image (\texttt{.png});
+    \item the ground-truth text, line by line (\texttt{.txt});
+    \item field-level ground truth---\texttt{invoice\_number}, \texttt{date}, \texttt{total\_amount}, \texttt{currency} (\texttt{fields/*.json});
+    \item word-level bounding boxes with key-information labels (\texttt{layoutlmv3/*.json}, FUNSD-style), used for the LayoutLM comparison and label mapping.
+\end{itemize}
+
+This produced the \texttt{synthetic\_receipts\_v1} dataset of 200 receipts. The dataset is used for both detection fine-tuning and end-to-end evaluation. The synthetic route mirrors the template-generation strategy used for bilingual Thai--English receipt extraction \cite{Promon2024}.
+
+\section{Image Rectification and Preprocessing}
+Photographs of receipts are often tilted and low-contrast. Before detection, each image is deskewed using Hough text-baseline detection. Small images are upscaled. Washed-out images are contrast-boosted. All later OCR crops come from the same processed image, so boxes stay consistent. Straight, high-contrast scans pass through almost unchanged. Preprocessing can be disabled via configuration. This stage is the standard, low-cost geometric fix from the rectification literature \cite{Whittaker2023}. It improves accuracy before any model runs.
+
+\section{Layout Detection with YOLOv11}
+A YOLOv11 detector was trained to localize the seven receipt field classes listed in Table~\ref{tab:classes}. Detection runs on the preprocessed image. Each detected box carries a class label, a confidence score, and its pixel coordinates.
+
+\begin{table}[h]
+\centering
+\caption{The seven receipt field classes detected by the YOLOv11 model.}
+\label{tab:classes}
+\begin{tabular}{cll}
+\toprule
+\textbf{class\_id} & \textbf{class\_name} & \textbf{Role} \\
+\midrule
+0 & Date            & top-level field \\
+1 & InvoiceNumber   & top-level field \\
+2 & Item            & line-item table cell \\
+3 & MerchantName    & top-level field \\
+4 & Price           & line-item table cell \\
+5 & Quantity        & line-item table cell \\
+6 & TotalValue      & top-level field \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A detection-first design avoids fragile full-page text extraction. The model already knows where each field is, so OCR is applied per region. The detector was trained on a Roboflow dataset of 907 Khmer thermal-receipt images (\texttt{khmer-thermal-receipts-hierarchical-layout-detection}). It was split into 837 training, 35 validation, and 35 test images.
+
+\section{OCR Engines}
+OCR sits behind a pluggable engine interface. Backends can be swapped by configuration alone. Three Khmer-capable engines are supported:
+
+\begin{itemize}
+    \item \textbf{Kiri-OCR:} an offline Khmer Transformer OCR model, used for Khmer text and item names.
+    \item \textbf{PaddleOCR (fine-tuned):} a PP-OCRv5 \texttt{SVTR\_HGNet} recognizer fine-tuned with a Khmer character dictionary (full Khmer script plus Latin), used for numeric fields, totals, and prices where speed matters.
+    \item \textbf{NextSpell:} a Khmer-native cloud OCR API used as a fallback when credentials are configured.
+\end{itemize}
+
+A \textit{hybrid} routing mode dispatches text fields to Kiri-OCR and numeric fields to PaddleOCR. Text fields include the merchant name and items. Numeric fields include price, quantity, total, date, and invoice number. The mode falls back when an engine returns nothing. Each region is read with a contrast-enhancing retry pass for low-contrast thermal crops. The Khmer character dictionary used by the PaddleOCR recognizer is reproduced in Appendix~\ref{ap:dict}.
+
+\section{Field Extraction and Post-Processing}
+\subsection{Top-Level Fields}
+Date, invoice number, merchant name, and total value are selected from the highest-confidence detection of their class. Post-processing is deliberately defensive. Date and time stamps are rejected as invoice numbers. Price-like values that are not money are dropped. Khmer digits (U+17E0--U+17E9) are normalized to ASCII before parsing.
+
+\subsection{Line-Item Grouping}
+Item, price, and quantity detections are grouped into line-item rows by geometric alignment. Cells are sorted into reading order. They are then clustered into rows using vertical mid-line projection and relative height overlap. Each row yields a name, quantity, and price. The line total is computed as $\text{quantity} \times \text{price}$.
+
+\subsection{Totals Validation}
+The extracted total is cross-checked against the sum of line-item totals:
+
+\begin{equation}
+\text{matches} = |\text{total\_value} - \textstyle\sum_i \text{line\_total}_i| \le \text{tolerance}
+\end{equation}
+
+When both sides are computable, the system reports whether the receipt ``adds up''. When either side is missing or unparseable, it reports \texttt{null} with a warning. This integrity check catches OCR and grouping errors that would otherwise pass silently.
+
+\subsection{Uncertainty and Fallback}
+Fields below a confidence threshold are flagged for review. Receipts with low-confidence fields, missing critical fields, or totals mismatches trigger a secondary verification pass. This VLM fallback records the reason for review.
+
+\section{Evaluation Metrics}
+\label{sec:evalmetrics}
+The system is evaluated with standard metrics.
+
+\paragraph{Detection (mAP).} Mean Average Precision at IoU 0.5 (mAP@50) and mAP@50:95, with per-class average precision. These are computed on the held-out validation split.
+
+\paragraph{Field extraction accuracy.} End-to-end accuracy per field, covering invoice number, date, total value, and currency. It is computed by comparing the pipeline's normalized output against the synthetic ground truth. A macro-average is taken across fields.
+
+\paragraph{OCR error rates.} Character Error Rate (CER) and Word Error Rate (WER), computed with the Levenshtein distance between the recognized and ground-truth text:
+
+\begin{equation}
+\text{CER} = \frac{S + D + I}{N}, \qquad
+\text{WER} = \frac{S_w + D_w + I_w}{N_w}
+\end{equation}
+
+Here $S$, $D$, and $I$ are the substitution, deletion, and insertion counts, and $N$ is the reference length. The same applies at word level for WER. CER and WER are reported per engine on the field crops the system actually recognizes.
+
+\section{Implementation and Deployment}
+The solution is a FastAPI service with a single analysis endpoint. It accepts a receipt image and returns the structured fields, line items, totals, and raw detections as JSON. Key implementation choices include automatic OCR-engine selection, parallel processing of detected regions, and defensive post-processing. These reduce latency. The service ships CPU-only PyTorch and targets a 1 GB RAM, CPU-only machine.
+
+A perceptual-hash index removes duplicate uploads. An active-learning collector saves uncertain predictions as future training data. These are the model's low-confidence or mismatched detections. This closes the human-in-the-loop loop.

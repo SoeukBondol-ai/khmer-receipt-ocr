@@ -18,12 +18,13 @@ def get_receipt_analyzer(request: Request) -> ReceiptAnalyzer:
     return _build_receipt_analyzer(
         str(settings.yolo_model_path),
         settings.yolo_confidence_threshold,
+        settings.ocr_default_backend,
+        str(settings.paddle_model_dir),
+        str(settings.paddle_dict_path),
         settings.nextspell_username,
         settings.nextspell_secret_key,
-        settings.tesseract_lang,
-        settings.tesseract_cmd,
         settings.preprocess_enabled,
-        settings.training_dir,
+        str(settings.training_dir),
         settings.training_enabled,
         settings.low_conf_threshold,
     )
@@ -33,10 +34,11 @@ def get_receipt_analyzer(request: Request) -> ReceiptAnalyzer:
 def _build_receipt_analyzer(
     model_path: str,
     confidence_threshold: float,
+    default_backend: str,
+    paddle_model_dir: str,
+    paddle_dict_path: str,
     nextspell_username: str,
     nextspell_secret_key: str,
-    tesseract_lang: str,
-    tesseract_cmd: str,
     preprocess_enabled: bool,
     training_dir: str,
     training_enabled: bool,
@@ -46,10 +48,11 @@ def _build_receipt_analyzer(
     return ReceiptAnalyzer(
         model_path=model_path,
         confidence_threshold=confidence_threshold,
+        default_backend=default_backend,
+        paddle_model_dir=paddle_model_dir,
+        paddle_dict_path=paddle_dict_path,
         nextspell_username=nextspell_username,
         nextspell_secret_key=nextspell_secret_key,
-        tesseract_lang=tesseract_lang,
-        tesseract_cmd=tesseract_cmd,
         preprocess=preprocess_enabled,
         training_dir=training_dir,
         training_enabled=training_enabled,
@@ -60,9 +63,7 @@ def _build_receipt_analyzer(
 def get_hash_registry(request: Request) -> HashRegistry:
     """Cached registry of seen receipt hashes (for deduplication)."""
     settings = get_settings_from_app(request)
-    return _build_hash_registry(
-        str(settings.hash_index_path), settings.hash_threshold
-    )
+    return _build_hash_registry(str(settings.hash_index_path), settings.hash_threshold)
 
 
 @lru_cache(maxsize=1)

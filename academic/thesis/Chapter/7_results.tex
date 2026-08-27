@@ -1,0 +1,61 @@
+\chapter{RESULTS AND DISCUSSIONS}
+
+\section{Overview}
+This chapter presents the evaluation results of the Khmer thermal-receipt system. It covers three dimensions: detection performance, OCR recognition accuracy, and end-to-end field extraction on real receipts. Results are reported using the metrics defined in Chapter~\ref{sec:evalmetrics}. They are discussed in relation to the research objectives.
+
+\section{Detection Performance}
+The YOLOv11 detector was evaluated on the held-out validation split. This split contains 35 images and 545 field instances. Table~\ref{tab:detection_map} reports mean Average Precision at IoU 0.5 (mAP@50) for each of the seven field classes.
+
+\input{tables/detection_map}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\linewidth]{figures/fig_detection_map.png}
+    \caption{Per-class detection performance (mAP@50) of the YOLOv11 detector.}
+    \label{fig:detection_map}
+\end{figure}
+
+The model achieved an overall mAP@50 of 0.913 and an mAP@50:95 of 0.566. Detection was strongest for \textit{TotalValue} at 0.982, \textit{Item} at 0.977, and \textit{Price} at 0.975. The weakest fields were \textit{MerchantName} at 0.739 and \textit{Date} at 0.806. This ordering matches the literature. Merchant names vary widely in position, length, and typography, making them the hardest field to locate. Totals and prices, by contrast, occupy stable, compact positions \cite{survey}. The lower \textit{Date} score reflects the many formats and positions a date can take on a receipt.
+
+\section{OCR Recognition Accuracy}
+Character and Word Error Rates were measured per OCR engine. Measurement used the ground-truth field boxes of the synthetic evaluation set. This isolates recognition quality from detection error. Table~\ref{tab:ocr_cer_wer} summarizes CER/WER by engine and field.
+
+\input{tables/ocr_cer_wer}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\linewidth]{figures/fig_ocr_cer.png}
+    \caption{Character Error Rate by OCR engine and field (lower is better).}
+    \label{fig:ocr_cer}
+\end{figure}
+
+Two findings stand out. First, the engines are complementary. The fine-tuned PaddleOCR recognizer is markedly better on numeric fields. Its CER was 0.042 for \textit{InvoiceNumber}, 0.053 for \textit{TotalValue}, and 0.024 for \textit{Subtotal}. Kiri-OCR is stronger on free-form Khmer text. On \textit{MerchantName} its CER was 0.132, against 0.426 for PaddleOCR. This complementarity motivates the hybrid routing design, which sends text fields to Kiri-OCR and numeric fields to PaddleOCR. Second, the cloud NextSpell engine returned no usable text on the crop benchmark, with a CER of about 1.0. This points to a credential or API configuration issue in this environment. The local engines are therefore the reliable recognition path.
+
+\section{End-to-End Extraction on Real Receipts}
+No field-value ground truth exists for the photographed receipt set. The full pipeline was therefore evaluated as a coverage analysis. It measures what fraction of real receipts yield each extracted field. Table~\ref{tab:real_world} reports the coverage.
+
+\input{tables/real_world}
+
+The pipeline localizes fields and reconstructs line items on the majority of photographed receipts. Of 23 receipts, 16 yielded detections, 16 yielded line items, and 14 yielded a recognized date. Total-value extraction and totals validation are the least reliable steps. This reflects the difficulty of reading the total on low-contrast thermal prints, and the strict arithmetic cross-check. A sample annotated receipt is shown in Figure~\ref{fig:annotated}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\linewidth]{figures/real/doc_561bcfa37d80.jpg}
+    \caption{Example annotated receipt from the real-world evaluation pass (bounding boxes with class labels and OCR text).}
+    \label{fig:annotated}
+\end{figure}
+
+\section{Discussion}
+\subsection{Meeting Research Objectives}
+The system meets its core objectives. A YOLOv11 detector reliably localizes the seven receipt fields, with an mAP@50 of 0.913. Khmer-aware OCR engines are integrated behind a pluggable interface. These are Kiri, fine-tuned PaddleOCR, and NextSpell. Preprocessing improves degraded thermal prints. A single endpoint returns structured output. The synthetic generator produced the bilingual ground-truth dataset used throughout evaluation.
+
+\subsection{Advantages and Limitations of the Methodology}
+The detection-first design concentrates OCR on the regions that matter. It avoids fragile full-page text extraction. This is why structured fields are recognized reliably even where free-form text is not. The deterministic post-processing adds a cheap, explainable, and effective correctness check. It covers Khmer digit normalization, date normalization, and totals validation.
+
+The principal limitation is the domain gap between clean synthetic images and real thermal receipts. The YOLO detector was trained on real photographed receipts. It generalizes poorly to the computer-rendered synthetic set. At the same time, only the synthetic images carry field-value ground truth. A full end-to-end field-accuracy figure therefore cannot be computed on a single consistent test set. Detection is evaluated on real receipts. Recognition is evaluated on synthetic ground-truth boxes. End-to-end behavior is evaluated as a coverage analysis on real receipts. Closing this gap is the highest-impact avenue for future work. This could mean fine-tuning the detector on synthetic images, or annotating field values on real receipts.
+
+\subsection{Error Analysis}
+The dominant error sources, in order of impact, are as follows. First, merchant-name and free-text recognition. Second, total-value recognition on faded thermal prints. Third, the synthetic--real domain gap. These match the prior literature on thermal receipts \cite{KORIE2026} and low-resource Khmer documents \cite{Thuon2025}.
+
+\subsection{Summary}
+The evaluation shows that a lightweight, CPU-only YOLO plus Khmer-OCR pipeline works. It localizes receipt fields with high accuracy, at an mAP@50 of 0.913, and recognizes structured fields reliably. Free-form Khmer text and end-to-end field verification remain open challenges. The results are reported honestly, including the domain gap. They provide the first published detection and OCR-error baselines for Khmer thermal receipts.

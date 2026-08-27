@@ -1,0 +1,146 @@
+\chapter{INTRODUCTION}
+
+Khmer businesses generate large volumes of paper receipts and invoices. These include coffee shops, retail stores, and other small enterprises. The documents are written in the Khmer script, often mixed with English text and Khmer numerals. Recording this information manually into accounting systems is time-consuming and prone to error. It is also difficult to scale.
+
+Existing OCR and document-processing tools are designed mainly for English and other Latin-script documents. They perform poorly on Khmer text. The Khmer script is complex, thermal receipts print at low quality, and receipt layouts vary widely. No publicly available labeled dataset exists for Khmer receipt information extraction. This limits the use of modern machine-learning methods. As a result, many Khmer businesses lack an affordable and accurate way to convert paper receipts into structured digital data.
+
+This thesis develops a lightweight, CPU-only data-science solution. It automatically extracts structured information from Khmer receipt and invoice images. The extracted fields include the invoice number, merchant name, date, line items, quantities, prices, and total value. The solution combines a custom-trained object-detection model with Khmer-aware OCR. It exposes this capability through a simple application interface.
+
+\section{Research Background}
+\begin{justify}
+Recent advances in computer vision and deep learning have transformed document understanding. Detection-first pipelines have become the dominant paradigm for key information extraction from semi-structured documents such as receipts and invoices \cite{Basit2025, Nalawati2025}. In these pipelines, an object-detection model first localizes the semantic regions of a document. OCR is then applied to each region. The YOLO family of real-time detectors is widely used for this task. YOLO locates fields with bounding boxes directly, which avoids fragile full-page text extraction \cite{Nalawati2025}.
+
+The situation is more constrained for the Khmer script. Khmer is a complex abugida script without explicit word delimiters. It is also severely under-resourced in the OCR and document-understanding literature. The most relevant survey of the field \cite{survey} identifies only one paper that addresses Khmer business documents \cite{Thuon2025}. No public dataset of Khmer thermal receipts exists. Thermal receipts add further difficulty. Low-contrast prints, fading, banding, and compact layouts degrade both detection and recognition.
+
+Two facts motivate this work. Detection-first key information extraction is mature on Latin documents. Khmer resources are nearly absent. This project applies a detection-first YOLOv11 pipeline to Khmer thermal receipts. It pairs the pipeline with Khmer-aware OCR engines, including a fine-tuned PaddleOCR recognizer. It also bootstraps the missing data with a synthetic receipt generator that produces pixel-accurate ground truth.
+\end{justify}
+
+\section{Research Problem Statement}
+Khmer businesses lack an automated, accurate, and affordable way to convert thermal paper receipts and invoices into structured digital data. The root causes are threefold:
+
+\begin{itemize}
+    \item \textbf{Script and print-quality challenges:} Khmer's complex script, poor thermal print quality, and mixed Khmer--English text exceed the capability of English-oriented OCR tools.
+    \item \textbf{Absence of labeled data:} No public dataset exists for Khmer receipt information extraction, which blocks conventional supervised training.
+    \item \textbf{Resource constraints:} Many target deployments run on low-resource hardware with 1 GB RAM and CPU only, which rules out heavy transformer models at serving time.
+\end{itemize}
+
+This study addresses these challenges. It develops and evaluates a detection-first pipeline. The pipeline combines YOLOv11 layout detection with Khmer-aware OCR. It extracts structured fields and line items from Khmer receipts. The study also generates a bilingual synthetic dataset to bootstrap training and evaluation.
+
+\section{Research Objectives}
+The primary objectives of this research are:
+
+\begin{itemize}
+    \item To build a bilingual (Khmer--English) receipt dataset from real-world merchants, supplemented by synthetically generated receipts with accurate ground truth.
+    \item To apply image-preprocessing techniques (deskew, upscale, contrast enhancement) that improve OCR performance on degraded thermal prints.
+    \item To train and validate a YOLOv11 object-detection model that identifies the receipt fields: \textit{Date}, \textit{InvoiceNumber}, \textit{Item}, \textit{MerchantName}, \textit{Price}, \textit{Quantity}, and \textit{TotalValue}.
+    \item To integrate Khmer-aware OCR engines, including Kiri-OCR, a fine-tuned PaddleOCR PP-OCRv5 recognizer, and NextSpell cloud OCR.
+    \item To develop a single application endpoint that performs detection, OCR, line-item grouping, and structured output.
+    \item To evaluate the system using standard metrics: detection mAP, field-level extraction accuracy, and OCR CER/WER.
+    \item To deploy the solution at minimal cost on low-resource hardware with 1 GB RAM and CPU only.
+\end{itemize}
+
+\section{Scope and Limitations}
+This research focuses on the software and modeling aspects of Khmer receipt data extraction. It encompasses:
+
+\begin{itemize}
+    \item \textbf{Layout detection:} training and validating a YOLOv11 detector for the seven receipt field classes.
+    \item \textbf{OCR integration:} a pluggable OCR layer supporting Kiri-OCR, PaddleOCR (fine-tuned), and NextSpell.
+    \item \textbf{Post-processing:} Khmer digit normalization, date normalization, line-item grouping, and totals validation.
+    \item \textbf{Data synthesis:} a template-based synthetic receipt generator with pixel-accurate ground truth.
+    \item \textbf{Deployment:} a FastAPI service exposing a single analysis endpoint.
+\end{itemize}
+
+Limitations include:
+
+\begin{itemize}
+    \item The model is trained and evaluated predominantly on synthetic and small real-world data; generalization to the full diversity of real receipts remains an open question.
+    \item The \textit{MerchantName} class is the least predictable field and has the lowest detection performance.
+    \item OCR errors on low-contrast thermal prints propagate into extraction; preprocessing mitigates but does not eliminate them.
+    \item The detection evaluation relies on a documented mapping between fine-grained key-information labels and the seven field classes.
+\end{itemize}
+
+\section{Significance of Research}
+This research provides:
+
+\begin{itemize}
+    \item \textbf{Efficiency:} receipts are processed automatically in seconds, replacing slow manual data entry.
+    \item \textbf{Accuracy:} transcription errors are reduced, Khmer numerals are normalized, and extracted values are validated.
+    \item \textbf{Data insights:} structured data enables sales analysis, spending reports, and business dashboards.
+    \item \textbf{Decision-making:} reliable digital records support accounting, tax reporting, and planning.
+    \item \textbf{Cost-effectiveness:} the system runs on affordable hardware with free or low-cost OCR tools.
+    \item \textbf{Contribution:} methodology and benchmark data for Khmer document understanding, a critically under-served area.
+\end{itemize}
+
+\section{Research Timelines}
+To achieve the research objectives, the following activities were undertaken:
+
+\begin{table}[h]
+    \centering
+    \resizebox{\textwidth}{!}{
+    \begin{tabular}{|p{7.2cm}|*{13}{c|}}
+        \hline
+        \rowcolor{gray!20}
+        \textbf{Activity}
+          & \textbf{W1} & \textbf{W2} & \textbf{W3} & \textbf{W4}
+          & \textbf{W5} & \textbf{W6} & \textbf{W7} & \textbf{W8}
+          & \textbf{W9} & \textbf{W10} & \textbf{W11} & \textbf{W12}
+          & \textbf{W13} \\
+        \hline
+        Define objectives, scope, and literature review
+          & \cellcolor{blue!30} & \cellcolor{blue!30} &  &  &  &  &  &  &  &  &  &
+          &  \\
+        \hline
+        Collect real receipts and study data pipeline
+          &  & \cellcolor{blue!30} & \cellcolor{blue!30} &  &  &  &  &  &  &  &  &
+          &  \\
+        \hline
+        Build synthetic receipt generator
+          &  &  & \cellcolor{blue!30} & \cellcolor{blue!30} &  &  &  &  &  &  &  &
+          &  \\
+        \hline
+        Train YOLOv11 layout detector
+          &  &  &  & \cellcolor{blue!30} & \cellcolor{blue!30} &  &  &  &  &  &  &
+          &  \\
+        \hline
+        Integrate OCR engines (Kiri, PaddleOCR, NextSpell)
+          &  &  &  &  & \cellcolor{blue!30} & \cellcolor{blue!30} &  &  &  &  &  &
+          &  \\
+        \hline
+        Implement extraction pipeline and API
+          &  &  &  &  &  & \cellcolor{blue!30} & \cellcolor{blue!30} &  &  &  &  &
+          &  \\
+        \hline
+        Evaluate (mAP, field accuracy, CER/WER)
+          &  &  &  &  &  &  & \cellcolor{blue!30} & \cellcolor{blue!30} &  &  &  &
+          &  \\
+        \hline
+        Deploy on low-resource server
+          &  &  &  &  &  &  &  &  & \cellcolor{blue!30} &  &  &
+          &  \\
+        \hline
+        Final testing
+          &  &  &  &  &  &  &  &  &  & \cellcolor{blue!30} &  &
+          &  \\
+        \hline
+        Write thesis
+          &  &  &  &  &  &  & \cellcolor{blue!30} & \cellcolor{blue!30} & \cellcolor{blue!30}
+          & \cellcolor{blue!30} & \cellcolor{blue!30} & \cellcolor{blue!30}
+          & \cellcolor{blue!30} \\
+        \hline
+    \end{tabular}
+    }
+    \caption{Research Timeline (3 Months)}
+    \label{tab:research_timeline}
+\end{table}
+
+\section{Thesis Structure}
+The dissertation is organized into six chapters:
+
+\begin{itemize}
+    \item \textbf{Chapter I:} provides the conceptual background, rationale, objectives, and research problem.
+    \item \textbf{Chapter II:} reviews related work on receipt OCR, layout-aware extraction, and low-resource Khmer document processing, highlighting current knowledge gaps.
+    \item \textbf{Chapter III:} introduces the foundational technologies that underpin the project---OCR fundamentals, object detection with YOLO, image preprocessing, layout analysis, and information extraction techniques.
+    \item \textbf{Chapter IV:} outlines the research design and methodology: data collection and synthesis, preprocessing, the YOLOv11 detector, OCR engines, and the extraction pipeline, together with the evaluation metrics.
+    \item \textbf{Chapter V:} presents and discusses the results: detection performance, field extraction accuracy, OCR error rates, and a real-world deployment pass.
+    \item \textbf{Chapter VI:} summarizes the findings, contributions, limitations, and directions for future work.
+\end{itemize}

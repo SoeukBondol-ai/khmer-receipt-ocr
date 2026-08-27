@@ -1,0 +1,242 @@
+\documentclass[11pt]{report}
+
+% --- Fonts FIRST (xelatex / fontspec) ---
+\usepackage{fontspec}
+
+\setmainfont{Liberation Serif}
+
+\newfontfamily\khmerosml[Path=fonts/]{KhmerOS_muollight.ttf}
+\newfontfamily\khmerossr[Path=fonts/]{KhmerOS_siemreap.ttf}
+\newfontfamily\khmeros[Path=fonts/]{KhmerOS_battambang.ttf}
+\newfontfamily\khmerosbold[Path=fonts/]{KhmerOS_muol.ttf}
+
+% ======================================================================
+%  Preamble — ITC thesis template (xelatex + fontspec)
+%  Margins: L 2cm, R 2cm, T 2cm, B 2cm, Gutter 0.5cm
+%  Body: Liberation Serif 11pt, line spacing 1.15, justified
+% ======================================================================
+\usepackage{graphicx}
+\usepackage{float}
+\setcounter{secnumdepth}{3}
+
+% --- Page Layout ---
+\usepackage[a4paper, margin=2cm, left=2cm, right=2cm, top=2cm, bottom=2cm, bindingoffset=0.5cm]{geometry}
+\usepackage[absolute,overlay]{textpos}
+\usepackage{lastpage}
+\usepackage{hyperref}
+
+\usepackage{microtype}
+\usepackage{setspace}
+\linespread{1.15}
+
+% --- Coding ---
+\usepackage{listings}
+\usepackage{xcolor}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    frame=single,
+    backgroundcolor=\color{gray!10},
+    breaklines=true
+}
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+\lstdefinestyle{mystyle}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=2
+}
+\lstdefinestyle{yaml}{
+     basicstyle=\color{blue}\footnotesize,
+     rulecolor=\color{black},
+     string=[s]{'}{'},
+     stringstyle=\color{blue},
+     comment=[l]{:},
+     commentstyle=\color{black},
+     morecomment=[l]{-}
+}
+
+% --- Tables ---
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{geometry}
+\usepackage{tabularx}
+\usepackage{caption}
+\usepackage{adjustbox}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{etoolbox}
+
+\makeatletter
+\patchcmd{\tableofcontents}{\chapter*{\contentsname}}{\chapter*{\centering \contentsname}}{}{}
+\patchcmd{\listoffigures}{\chapter*{\listfigurename}}{\chapter*{\centering \listfigurename}}{}{}
+\patchcmd{\listoftables}{\chapter*{\listtablename}}{\chapter*{\centering \listtablename}}{}{}
+\patchcmd{\lstlistoflistings}{\chapter*{\lstlistlistingname}}{\chapter*{\centering \lstlistlistingname}}{}{}
+\makeatother
+
+% --- Chapter / Section heading styles (ITC template) ---
+\usepackage{titlesec}
+
+% Chapter: 14pt Bold, spacing [0, 0.5], line 1.5
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries\fontsize{14pt}{16pt}\selectfont}
+  {CHAPTER \Roman{chapter}:}
+  {0.5em}
+  {\centering\MakeUppercase}
+\titlespacing*{\chapter}{0pt}{0pt}{10pt}
+
+% Section (1.1): 12pt Bold, spacing [0.5, 1.5]
+\titleformat{\section}
+  {\normalfont\fontsize{12pt}{14pt}\bfseries}
+  {\thesection.}
+  {1em}
+  {}
+\titlespacing*{\section}{0.5cm}{0.5cm}{1.5cm}
+
+% Subsection (1.1.1): 11pt Bold, spacing [1.5, 2.5]
+\titleformat{\subsection}
+  {\normalfont\fontsize{11pt}{13pt}\bfseries}
+  {\thesubsection.}
+  {1em}
+  {}
+\titlespacing*{\subsection}{1.5cm}{1.5cm}{2.5cm}
+
+% --- Headers / footers / TOC ---
+\usepackage{fancyhdr}
+\usepackage{tocloft}
+\cftfignumwidth=2.3em
+\setlength{\cftsecnumwidth}{3.3em}
+\cftsetindents{figure}{0em}{3.3em}
+\renewcommand{\cftdot}{.}
+\renewcommand{\cftdotsep}{2}
+\renewcommand{\cftchapleader}{\cftdotfill{\cftdotsep}}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% --- Captions ---
+\captionsetup{labelfont=it}
+\captionsetup{font=it}
+
+% --- Graphics / TikZ ---
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows, positioning}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{colortbl}
+
+% --- Math ---
+\usepackage{amsmath}
+\usepackage{fix-cm}
+
+% --- Text ---
+\usepackage{ragged2e}
+
+% --- Custom font sizes ---
+\newcommand{\fonttitleF}{\fontsize{18pt}{1.5cm}\selectfont}
+\newcommand{\fonttitleS}{\fontsize{14pt}{0.5cm}\selectfont}
+\newcommand{\fonttitleT}{\fontsize{12pt}{0.7cm}\selectfont}
+\newcommand{\fonttitleFo}{\fontsize{16pt}{1cm}\selectfont}
+\newcommand{\fonttitleFif}{\fontsize{11pt}{1cm}\selectfont}
+\renewcommand{\bibname}{REFERENCES}
+
+% --- Khmer line breaking ---
+\XeTeXlinebreaklocale "khm"
+\XeTeXlinebreakskip = 0pt plus 1pt minus 1pt
+
+% ======================================================================
+%  Identity — EDIT BEFORE SUBMISSION
+% ======================================================================
+\newcommand{\studentname}{Soeuk Bondol}
+\newcommand{\studentspecialty}{Data Science}
+\newcommand{\supervisor}{Sin Vuthy}
+\newcommand{\departmenthead}{Dr. LIN Mongkolsery}
+\newcommand{\companysupervisor}{PHALLY Rathavann}
+\newcommand{\schoolyear}{2025 - 2026}
+\newcommand{\defensedate}{[Defense Date]}
+\newcommand{\thesistitle}{Khmer Thermal Receipt Layout Detection and Information Extraction Using Computer Vision and OCR}
+
+\begin{document}
+% Front matter page numbering in roman
+\pagenumbering{roman}
+
+% --- Cover Pages (ITC template: Khmer → French → Khmer approval → English approval) ---
+\input{cover}
+\input{cover2}
+\input{cover3}
+\input{cover4}
+
+% --- Front matter chapters ---
+\include{Chapter/1_acknowledgment}
+\include{Chapter/2b_khmer_abstract}
+\include{Chapter/2_abstract}
+\include{Chapter/3_abbreviation}
+
+% --- Table of Contents ---
+\clearpage
+\phantomsection
+\begin{center}
+\LARGE \bfseries TABLE OF CONTENTS
+\end{center}
+\vspace{-3em}
+\addcontentsline{toc}{chapter}{TABLE OF CONTENTS}
+\renewcommand{\contentsname}{}
+\tableofcontents
+
+% --- List of Figures ---
+\clearpage
+\phantomsection
+\begin{center}
+\LARGE \bfseries LIST OF FIGURES
+\end{center}
+\vspace{-4em}
+\addcontentsline{toc}{chapter}{LIST OF FIGURES}
+\renewcommand{\listfigurename}{}
+\listoffigures
+
+% --- List of Tables ---
+\clearpage
+\phantomsection
+\begin{center}
+\LARGE \bfseries LIST OF TABLES
+\end{center}
+\vspace{-3em}
+\addcontentsline{toc}{chapter}{LIST OF TABLES}
+\renewcommand{\listtablename}{}
+\listoftables
+
+% --- List of Code Lines ---
+\clearpage
+\phantomsection
+\renewcommand{\lstlistlistingname}{LIST OF CODE LINES}
+\addcontentsline{toc}{chapter}{\lstlistlistingname}
+\vspace{-3em}
+\lstlistoflistings
+
+% Switch to arabic numbering for main chapters
+\clearpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+\include{Chapter/4_introduction}
+\include{Chapter/5_literature_review}
+\include{Chapter/5b_related_technology}
+\include{Chapter/6_methodology}
+\include{Chapter/7_results}
+\include{Chapter/8_conclusions}
+\include{Chapter/9_references}
+\include{Chapter/10_appendices}
+
+\end{document}

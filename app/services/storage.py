@@ -101,7 +101,7 @@ class BucketStorage:
                 Body=result_json,
                 ContentType="application/json",
             )
-        except Exception as exc:  # noqa: BLE001 — never crash the API over storage
+        except Exception as exc:
             return {"error": f"upload failed: {exc}"}
 
         return self.build_artifacts(receipt_id)

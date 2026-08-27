@@ -29,7 +29,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.services.labels import FIELD_CLASSES  # noqa: E402
+from app.services.labels import FIELD_CLASSES
 
 NAME_TO_ID = {name: class_id for class_id, name in FIELD_CLASSES.items()}
 
@@ -125,9 +125,7 @@ def review_receipt(
         if action and class_id is None:
             print(f"         unknown class {action!r} — keeping {entry['class']}")
             class_id = entry["class_id"]
-        final_boxes.append(
-            {"class_id": class_id, "bbox": list(entry["bbox"])}
-        )
+        final_boxes.append({"class_id": class_id, "bbox": list(entry["bbox"])})
 
     exclude = _ask("         exclude whole receipt? [y/N] ") in ("y", "yes")
     return exclude, final_boxes
@@ -138,9 +136,7 @@ def main() -> int:
     grouped = load_manifest(args.training_dir)
     if args.receipt:
         grouped = {
-            rid: entries
-            for rid, entries in grouped.items()
-            if rid == args.receipt
+            rid: entries for rid, entries in grouped.items() if rid == args.receipt
         }
 
     corrections: dict[str, dict] = {}
@@ -161,9 +157,7 @@ def main() -> int:
     corrections_path = args.training_dir / "corrections.jsonl"
     with corrections_path.open("w", encoding="utf-8") as handle:
         for receipt_id, entry in corrections.items():
-            handle.write(
-                json.dumps({"receipt_id": receipt_id, **entry}) + "\n"
-            )
+            handle.write(json.dumps({"receipt_id": receipt_id, **entry}) + "\n")
     kept = sum(1 for e in corrections.values() if e["boxes"])
     print(
         f"\n[review] wrote {len(corrections)} receipts to {corrections_path} "

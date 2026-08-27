@@ -37,9 +37,7 @@ def main() -> int:
         for box in result.boxes:
             class_id = int(box.cls[0])
             class_name = result.names[class_id]
-            x_min, y_min, x_max, y_max = [
-                round(v, 1) for v in box.xyxy[0].tolist()
-            ]
+            x_min, y_min, x_max, y_max = [round(v, 1) for v in box.xyxy[0].tolist()]
             confidence = float(box.conf[0])
             print(
                 f"  {class_name:<14s} "
