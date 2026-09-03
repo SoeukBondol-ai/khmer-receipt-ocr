@@ -1,13 +1,3 @@
-"""Perceptual hashing for receipt deduplication.
-
-The same receipt uploaded twice should only be processed once. A 64-bit
-*difference hash* (dHash) is robust to resize/compression/JPEG noise, so two
-uploads of the same receipt hash to (near-)identical values even if a scanner
-or camera re-encoded them. ``HashRegistry`` keeps the index of seen hashes in
-a small JSON file (thread-safe), mapping each hash to the ``receipt_id`` that
-first produced it.
-"""
-
 from __future__ import annotations
 
 import json

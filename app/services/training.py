@@ -1,27 +1,3 @@
-"""Active-learning collector: save unsure predictions as training data.
-
-Every analyzed receipt is a chance to improve the next model. When the
-analyzer is unsure — low-confidence boxes, crops OCR couldn't read, a total
-that doesn't add up, or no detections at all — the collector saves the
-evidence under ``storage/training/``:
-
-    <receipt_id>.jpg                    full (preprocessed) receipt, for context
-    crops/<receipt_id>_<Class>_<n>.jpg  each flagged detection's crop
-    manifest.jsonl                      append-only index (one line per sample)
-
-Each manifest line carries the class, confidence, bbox, OCR text and the
-``receipt_id``, which links back to the annotated image + result JSON in the
-bucket. For *flagged* receipts, **every** detection is saved (not just the
-errors) so the exported label files are complete — an unlabeled box would
-otherwise teach the model to ignore it. To train V4: review the crops
-(``scripts/review_labels.py``), export to a YOLO dataset
-(``scripts/export_training_data.py``), and fine-tune
-(``scripts/finetune.py``).
-
-Writes are thread-safe (a single lock around the whole record) and never
-crash the request — collection failures are logged and swallowed.
-"""
-
 from __future__ import annotations
 
 import json

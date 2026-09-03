@@ -11,20 +11,18 @@ from app.schemas.receipt import ReceiptDetection, ReceiptField, ReceiptTotals
 
 
 def _context_with_missing_fields() -> PipelineContext:
-    """Return a context that *will* trigger fallback (missing total, date, inv)."""
+    """Return a V4 context that triggers fallback because total is missing."""
     ctx = PipelineContext(image_path="dummy.jpg")
     ctx.detections = [
         ReceiptDetection(
-            class_name="MerchantName",
-            class_id=3,
+            class_name="Item",
+            class_id=0,
             confidence=0.9,
             bbox=[0, 0, 10, 10],
             text="Shop",
         ),
     ]
     ctx.total_value = ReceiptField()
-    ctx.invoice_number = ReceiptField()
-    ctx.date = ReceiptField()
     ctx.totals = ReceiptTotals(matches=None)
     return ctx
 
@@ -35,29 +33,13 @@ def _context_clean() -> PipelineContext:
     ctx.detections = [
         ReceiptDetection(
             class_name="TotalValue",
-            class_id=6,
+            class_id=3,
             confidence=0.95,
             bbox=[0, 0, 10, 10],
             text="10.00",
         ),
-        ReceiptDetection(
-            class_name="InvoiceNumber",
-            class_id=1,
-            confidence=0.9,
-            bbox=[0, 0, 10, 10],
-            text="INV-1",
-        ),
-        ReceiptDetection(
-            class_name="Date",
-            class_id=0,
-            confidence=0.9,
-            bbox=[0, 0, 10, 10],
-            text="2024-01-01",
-        ),
     ]
     ctx.total_value = ReceiptField(value="10.00", confidence=0.95)
-    ctx.invoice_number = ReceiptField(value="INV-1", confidence=0.9)
-    ctx.date = ReceiptField(value="2024-01-01", confidence=0.9)
     ctx.totals = ReceiptTotals(matches=True)
     return ctx
 
@@ -74,8 +56,8 @@ def test_default_noop_records_trigger_and_reasons():
     assert result.metadata["vlm_fallback_triggered"] is True
     reasons = result.metadata["vlm_fallback_reasons"]
     assert "missing_total_value" in reasons
-    assert "missing_invoice_number" in reasons
-    assert "missing_date" in reasons
+    assert "missing_invoice_number" not in reasons
+    assert "missing_date" not in reasons
     assert "vlm_result" not in result.metadata
     assert "vlm_error" not in result.metadata
     assert any("VLM Fallback flagged" in w for w in result.warnings)

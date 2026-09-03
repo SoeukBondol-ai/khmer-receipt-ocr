@@ -15,13 +15,12 @@ class Settings(BaseSettings):
 
     max_upload_mb: int = 15
 
-    # Trained YOLOv11 receipt detector (V3: 7 classes — Date, InvoiceNumber,
-    # Item, MerchantName, Price, Quantity, TotalValue).
-    yolo_model_path: Path = Path("model/E_Invoice_YOLO_Model_V3.pt")
+    # Trained YOLOv11 V4 receipt detector: Item, Price, Quantity, TotalValue.
+    yolo_model_path: Path = Path("model/best_v4.pt")
     yolo_confidence_threshold: float = 0.25
 
-    # OCR Backends: hybrid, kiri, paddleocr, nextspell
-    ocr_default_backend: str = "hybrid"
+    # OCR Backends: kiri, nextspell, paddleocr
+    ocr_default_backend: str = "kiri"
     paddle_model_dir: Path = Path("model/paddleocr/inference")
     paddle_dict_path: Path = Path("model/paddleocr/dict_khmer.txt")
     nextspell_username: str = ""

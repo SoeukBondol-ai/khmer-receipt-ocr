@@ -1,15 +1,3 @@
-"""Generate PaddleOCR ground-truth file (gt.txt) using NextSpell cloud OCR.
-
-Reads cropped field images from storage/training/roboflow_crops, OCRs them via NextSpell
-(Kiri cloud) with multi-threading, and writes a clean ground-truth gt.txt file:
-
-    crop_001.jpg\tស៊ុំបឈុតកុណ្ដាល 44,000៛
-    crop_002.jpg\tប្រេងធា 1L
-
-Usage:
-    python scripts/generate_paddle_gt.py
-"""
-
 from __future__ import annotations
 
 import argparse

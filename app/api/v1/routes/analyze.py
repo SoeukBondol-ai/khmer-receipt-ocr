@@ -1,17 +1,10 @@
-"""Unified receipt analysis endpoint — one call, full result.
-
-``POST /api/v1/analyze`` accepts a receipt/invoice image (JPEG or PNG) and
-returns the extracted fields directly, using the trained YOLOv11 model +
-per-field OCR. When bucket storage is configured, the annotated image and the
-result JSON are uploaded together under one ``receipt_id`` prefix.
-"""
-
 from __future__ import annotations
 
 import shutil
 import tempfile
 import uuid
 from pathlib import Path
+from typing import Literal
 
 from fastapi import APIRouter, Depends, File, UploadFile
 from PIL import Image
@@ -30,6 +23,10 @@ from app.services.receipt_analyzer import ReceiptAnalyzer
 from app.services.storage import BucketStorage
 
 router = APIRouter(tags=["analyze"])
+
+OcrBackend = Literal[
+    "hybrid", "kiri", "paddleocr", "nextspell", "easyocr", "darayut"
+]
 
 # Image-only for now (PDF support can be re-enabled later if needed).
 _IMAGE_CONTENT_TYPES = {
@@ -64,7 +61,7 @@ def _resolve_extension(content_type: str | None, filename: str | None) -> str:
 @router.post("/analyze", response_model=ReceiptAnalysisResponse)
 def analyze_receipt(
     file: UploadFile = File(...),
-    ocr_backend: str | None = None,
+    ocr_backend: OcrBackend | None = None,
     settings: Settings = Depends(get_settings_from_app),
     analyzer: ReceiptAnalyzer = Depends(get_receipt_analyzer),
     storage: BucketStorage = Depends(get_bucket_storage),
@@ -117,7 +114,12 @@ def analyze_receipt(
             # Record artifact keys/URLs on the response first so the stored
             # result.json is self-describing (image ↔ JSON stay paired).
             response.artifacts = storage.build_artifacts(receipt_id)
-            result_json = response.model_dump_json().encode("utf-8")
+            # The processed preview is returned to the interactive UI but is
+            # omitted from the stored JSON because the bucket already keeps an
+            # image artifact and embedding base64 would needlessly duplicate it.
+            result_json = response.model_dump_json(
+                exclude={"processed_image_data_url"}
+            ).encode("utf-8")
             assert annotated_jpeg is not None
             uploaded = storage.upload_artifacts(receipt_id, annotated_jpeg, result_json)
             if "error" in uploaded:

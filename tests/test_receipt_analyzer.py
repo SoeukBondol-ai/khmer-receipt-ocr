@@ -5,7 +5,11 @@ synthetic detections, so they run fast and don't require the model weights
 or Tesseract.
 """
 
+import base64
+import io
+
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from app.api.v1.routes.analyze import _resolve_extension
 from app.core.exceptions import HTTPException
@@ -35,7 +39,18 @@ def _det(class_name, x1, y1, x2, y2, conf=0.8, text=None):
 
 
 def _analyzer() -> ReceiptAnalyzer:
-    return ReceiptAnalyzer("model/E_Invoice_YOLO_Model_V3.pt")
+    return ReceiptAnalyzer("model/best_v4.pt")
+
+
+def test_processed_preview_is_bounded_jpeg_data_url():
+    image = Image.new("RGB", (2400, 1200), "white")
+
+    data_url = ReceiptAnalyzer._processed_preview_data_url(image)
+
+    prefix, encoded = data_url.split(",", 1)
+    preview = Image.open(io.BytesIO(base64.b64decode(encoded)))
+    assert prefix == "data:image/jpeg;base64"
+    assert preview.size == (1600, 800)
 
 
 def test_cluster_rows_groups_vertically_overlapping_boxes():
@@ -208,7 +223,7 @@ def test_ocr_crop_retries_with_enhancement(monkeypatch):
     # NextSpell creds make ocr.available True without any network call —
     # the engine's _attempt is monkeypatched below.
     analyzer = ReceiptAnalyzer(
-        "model/E_Invoice_YOLO_Model_V3.pt",
+        "model/best_v4.pt",
         nextspell_username="user",
         nextspell_secret_key="secret",
     )
@@ -231,7 +246,7 @@ def test_ocr_crop_skips_retry_when_first_attempt_succeeds(monkeypatch):
     from PIL import Image
 
     analyzer = ReceiptAnalyzer(
-        "model/E_Invoice_YOLO_Model_V3.pt",
+        "model/best_v4.pt",
         nextspell_username="user",
         nextspell_secret_key="secret",
     )

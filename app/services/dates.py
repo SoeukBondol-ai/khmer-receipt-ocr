@@ -1,12 +1,3 @@
-"""Date parsing/normalization for receipt OCR output.
-
-Thermal receipts print dates in several shapes, usually with a timestamp
-attached: ``20/03/2019 13.08``, ``06-11-2022 8:50 PM``, ``2019-03-20``. This
-module extracts and validates the date and normalizes it to ISO 8601
-(``YYYY-MM-DD``), preferring Day/Month/Year — the Cambodian convention — when
-both interpretations are possible.
-"""
-
 from __future__ import annotations
 
 import re

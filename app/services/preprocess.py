@@ -1,10 +1,3 @@
-"""Pre-inference image preparation: deskew, perspective warp, upscale, contrast boost.
-
-Receipts photographed on phones are often tilted, photographed at side angles, or low-contrast.
-``preprocess`` straightens, rectifies perspective (4-point homography transform), and enhances
-the image *before* detection, so the model sees clean text.
-"""
-
 from __future__ import annotations
 
 import numpy as np
@@ -12,7 +5,7 @@ from PIL import Image, ImageOps
 
 try:
     import cv2
-except ImportError:  # opencv is optional for pure-PIL environments
+except ImportError:
     cv2 = None  # type: ignore[assignment]
 
 #: Smallest acceptable longest-edge; smaller receipts are upscaled.
@@ -22,22 +15,14 @@ MAX_UPSCALE = 3.0
 #: Below this skew (degrees) the image is left as-is.
 MIN_SKEW_ANGLE = 0.5
 
-#: Gray-level std below which the image is considered low-contrast.
-LOW_CONTRAST_STD = 50
-
 #: Fraction of image that must be non-white to keep it as-is.
-#: If less than this, white-border padding is trimmed away.
 MIN_CONTENT_FRACTION = 0.15
 
 
 def _trim_white_borders(image: np.ndarray, margin: int = 10) -> np.ndarray:
-    """Crop away uniform white / near-white borders.
-
-    Returns the cropped image, or the original if the content already fills
-    most of the frame.
-    """
+    """Crop away uniform white / near-white borders."""
     height, width = image.shape[:2]
-    gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
+    gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY) if len(image.shape) == 3 else image
     content_mask = gray < 240
     y_idx, x_idx = np.where(content_mask)
     if len(y_idx) == 0:
@@ -96,8 +81,7 @@ def _four_point_transform(image: np.ndarray, pts: np.ndarray) -> np.ndarray:
     )
 
     matrix = cv2.getPerspectiveTransform(rect, dst)
-    warped = cv2.warpPerspective(image, matrix, (max_width, max_height))
-    return warped
+    return cv2.warpPerspective(image, matrix, (max_width, max_height))
 
 
 def _detect_and_warp_quadrilateral(image: np.ndarray) -> tuple[np.ndarray, bool]:
@@ -107,7 +91,7 @@ def _detect_and_warp_quadrilateral(image: np.ndarray) -> tuple[np.ndarray, bool]
 
     height, width = image.shape[:2]
     img_area = height * width
-    gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
+    gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY) if len(image.shape) == 3 else image
     blurred = cv2.GaussianBlur(gray, (5, 5), 0)
     edged = cv2.Canny(blurred, 75, 200)
 
@@ -118,7 +102,7 @@ def _detect_and_warp_quadrilateral(image: np.ndarray) -> tuple[np.ndarray, bool]
 
     for c in contours:
         area = cv2.contourArea(c)
-        if area < 0.3 * img_area:
+        if area < 0.25 * img_area:
             break
 
         peri = cv2.arcLength(c, True)
@@ -136,10 +120,10 @@ def _detect_and_warp_quadrilateral(image: np.ndarray) -> tuple[np.ndarray, bool]
 
 
 def _text_angle(image: np.ndarray) -> float:
-    """Estimated skew (degrees) of the text lines in an RGB image."""
+    """Estimated skew (degrees) of the text lines in an image."""
     if cv2 is None:
         return 0.0
-    gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
+    gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY) if len(image.shape) == 3 else image
     edges = cv2.Canny(gray, 50, 150, apertureSize=3)
     lines = cv2.HoughLinesP(
         edges,
@@ -160,7 +144,7 @@ def _text_angle(image: np.ndarray) -> float:
             angle -= 90
         elif angle < -45:
             angle += 90
-        if abs(angle) < 15:  # keep near-horizontal (text) lines only
+        if abs(angle) < 20:  # keep near-horizontal text lines only
             angles.append(angle)
     if not angles:
         return 0.0
@@ -170,6 +154,7 @@ def _text_angle(image: np.ndarray) -> float:
 
 
 def _rotate(image: np.ndarray, angle: float) -> np.ndarray:
+    """Rotate image by angle (degrees) around its center."""
     height, width = image.shape[:2]
     center = (width // 2, height // 2)
     matrix = cv2.getRotationMatrix2D(center, angle, 1.0)
@@ -182,8 +167,71 @@ def _rotate(image: np.ndarray, angle: float) -> np.ndarray:
     )
 
 
+# -- Advanced Paper Preprocessing Pipeline Steps ------------------------------
+
+def apply_clahe_contrast(gray: np.ndarray, clip_limit: float = 2.5) -> np.ndarray:
+    """Step 4: Contrast Limited Adaptive Histogram Equalization (CLAHE).
+    Recovers faded thermal receipts and balances harsh shadows across regions.
+    """
+    if cv2 is None:
+        return gray
+    clahe = cv2.createCLAHE(clipLimit=clip_limit, tileGridSize=(8, 8))
+    return clahe.apply(gray)
+
+
+def apply_denoise(gray: np.ndarray) -> np.ndarray:
+    """Step 3: Edge-preserving Denoising (Bilateral Filter / Fast NLM).
+    Removes sensor noise and thermal printer grain without blurring Khmer strokes.
+    """
+    if cv2 is None:
+        return gray
+    # Bilateral filter preserves sharp character edges while flattening background grain
+    return cv2.bilateralFilter(gray, d=7, sigmaColor=50, sigmaSpace=50)
+
+
+def apply_unsharp_mask(image: np.ndarray, strength: float = 1.3) -> np.ndarray:
+    """Step 7: Unsharp Masking for crisp character stroke edges."""
+    if cv2 is None:
+        return image
+    gaussian = cv2.GaussianBlur(image, (0, 0), sigmaX=2.0)
+    sharpened = cv2.addWeighted(image, 1.0 + strength, gaussian, -strength, 0)
+    return np.clip(sharpened, 0, 255).astype(np.uint8)
+
+
+def restore_thermal_strokes(gray: np.ndarray) -> np.ndarray:
+    """Step 6: Directional morphological stroke bridging for thermal paper.
+    Connects faint horizontal print-head gaps and broken Khmer character strokes.
+    """
+    if cv2 is None:
+        return gray
+    # Small 2x2 elliptical kernel closes micro-gaps without dilating background noise
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2, 2))
+    return cv2.morphologyEx(gray, cv2.MORPH_CLOSE, kernel)
+
+
+def enhance_crop_for_ocr(crop: Image.Image) -> Image.Image:
+    """Prepare individual text crop for OCR:
+    Preserves natural stroke antialiasing while mildly stabilizing extreme contrast
+    and healing thermal printer dropouts.
+    """
+    if cv2 is None:
+        return crop.convert("RGB")
+
+    arr = np.asarray(crop.convert("RGB"))
+    # If crop is extremely low-contrast (faded thermal receipt), gently balance it
+    if len(arr.shape) == 3:
+        gray = cv2.cvtColor(arr, cv2.COLOR_RGB2GRAY)
+        if gray.std() < 35.0:  # low contrast signature
+            clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(4, 4))
+            enhanced_gray = clahe.apply(gray)
+            enhanced_gray = restore_thermal_strokes(enhanced_gray)
+            return Image.fromarray(cv2.cvtColor(enhanced_gray, cv2.COLOR_GRAY2RGB))
+
+    return Image.fromarray(arr)
+
+
 def preprocess(image: Image.Image) -> tuple[Image.Image, dict]:
-    """Rectify perspective + deskew + upscale small receipts + contrast boost.
+    """Execute complete Document Image Preprocessing Pipeline.
 
     Returns ``(processed_image, meta)`` where ``meta`` records applied transformations.
     """
@@ -191,13 +239,14 @@ def preprocess(image: Image.Image) -> tuple[Image.Image, dict]:
         "perspective_warped": False,
         "deskew_angle": 0.0,
         "scale": 1.0,
-        "contrast": False,
+        "clahe_enhanced": True,
+        "denoised": True,
         "trimmed": False,
     }
     array = np.asarray(image.convert("RGB"))
 
     if cv2 is not None:
-        # Step 1: Quadrilateral perspective homography warp if document outline is detected
+        # Step 1: Quadrilateral perspective homography warp
         height_before_warp = array.shape[0]
         width_before_warp = array.shape[1]
         array, warped_ok = _detect_and_warp_quadrilateral(array)
@@ -210,7 +259,7 @@ def preprocess(image: Image.Image) -> tuple[Image.Image, dict]:
                 array = _rotate(array, angle)
                 meta["deskew_angle"] = round(angle, 2)
 
-        # Step 3: Trim uniform white borders so the receipt fills the frame
+        # Step 3: Trim uniform white/background borders
         if not warped_ok:
             array = _trim_white_borders(array)
             if (
@@ -219,7 +268,7 @@ def preprocess(image: Image.Image) -> tuple[Image.Image, dict]:
             ):
                 meta["trimmed"] = True
 
-        # Step 4: Rescale small images
+        # Step 4: Rescale small images to standard target size
         height, width = array.shape[:2]
         longest = max(height, width)
         if longest < TARGET_LONGEST:
@@ -229,12 +278,15 @@ def preprocess(image: Image.Image) -> tuple[Image.Image, dict]:
             )
             meta["scale"] = round(scale, 3)
 
+        # Step 5: CLAHE Local Contrast Enhancement + Denoise on full document
+        # Convert to LAB color space to equalize Luminance channel (L) without distorting colors
+        lab = cv2.cvtColor(array, cv2.COLOR_RGB2LAB)
+        l_channel, a_channel, b_channel = cv2.split(lab)
+        clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+        l_enhanced = clahe.apply(l_channel)
+        l_denoised = cv2.bilateralFilter(l_enhanced, d=5, sigmaColor=35, sigmaSpace=35)
+        lab_merged = cv2.merge((l_denoised, a_channel, b_channel))
+        array = cv2.cvtColor(lab_merged, cv2.COLOR_LAB2RGB)
+
     processed = Image.fromarray(array)
-
-    if cv2 is not None:
-        gray = np.asarray(processed.convert("L"))
-        if gray.std() < LOW_CONTRAST_STD:
-            processed = ImageOps.autocontrast(processed)
-            meta["contrast"] = True
-
     return processed, meta

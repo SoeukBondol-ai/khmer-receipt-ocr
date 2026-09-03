@@ -94,6 +94,14 @@ def test_validate_totals_unknown_when_no_computable_lines():
     assert any("no line items" in w for w in warnings)
 
 
+def test_validate_totals_unknown_when_any_line_is_incomplete():
+    matches, line_sum, warnings = validate_totals(100.0, [40.0, None, 30.0])
+
+    assert matches is None
+    assert line_sum == 70.0
+    assert any("incomplete" in w for w in warnings)
+
+
 def test_validate_totals_custom_tolerance():
     matches, _, _ = validate_totals(100.0, [100.6], tolerance=1.0)
     assert matches is True

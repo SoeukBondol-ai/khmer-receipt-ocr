@@ -15,7 +15,7 @@ POST /api/v1/analyze
 │ 2. DETECTION + OCR  (app/pipeline/stages/detection.py)                     │
 │    YOLOv11 V3 model (7 classes) on processed image → bounding boxes.       │
 │    Crops each box, runs OCR via app/services/ocr.py                        │
-│    (multi-backend: hybrid | kiri | paddleocr | nextspell) → text.          │
+│    (hybrid | kiri | paddleocr | nextspell | easyocr) → text.              │
 │    Sets context.detections + context.annotated_image.                       │
 └──────────────────────────────────────────────────────────────────────────────────────┘
          │
@@ -80,7 +80,7 @@ lazily-loaded YOLO model + `OcrEngine`, exposes `analyze()` and
 | `app/pipeline/stages/totals_validation.py` | `TotalsValidationStage` — cross-check Σ(line totals) vs TotalValue |
 | `app/pipeline/stages/vlm_fallback.py` | `VlmFallbackStage` — flag uncertain receipts for secondary verification |
 | `app/services/receipt_analyzer.py` | `ReceiptAnalyzer` — entry point that wires pipeline + lazy YOLO + OCR |
-| `app/services/ocr.py` | `OcrEngine` — multi-backend (hybrid/kiri/paddleocr/nextspell) |
+| `app/services/ocr.py` | `OcrEngine` — hybrid/Kiri/PaddleOCR/NextSpell/EasyOCR |
 | `app/services/labels.py` | YOLO class definitions (7 classes) + line-item class set |
 | `app/services/amounts.py` | `parse_amount`, `looks_like_amount`, `parse_quantity`, `validate_totals` |
 | `app/services/dates.py` | `date_iso`, `is_date_like` — Khmer date parsing + ISO normalization |
@@ -121,9 +121,9 @@ lazily-loaded YOLO model + `OcrEngine`, exposes `analyze()` and
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `yolo_model_path` | `model/E_Invoice_YOLO_Model_V3.pt` | path to trained YOLOv11 weights |
+| `yolo_model_path` | `model/best_v4.pt` | V4 weights: Item, Price, Quantity, TotalValue |
 | `yolo_confidence_threshold` | `0.25` | minimum YOLO detection confidence |
-| `ocr_default_backend` | `hybrid` | `hybrid` / `kiri` / `paddleocr` / `nextspell` |
+| `ocr_default_backend` | `hybrid` | `hybrid` / `kiri` / `paddleocr` / `nextspell` / `easyocr` |
 | `paddle_model_dir` | `model/paddleocr/inference` | PaddleOCR inference config + weights directory |
 | `paddle_dict_path` | `model/paddleocr/dict_khmer.txt` | PaddleOCR character dictionary |
 | `nextspell_username` | `""` | NextSpell cloud OCR API username |

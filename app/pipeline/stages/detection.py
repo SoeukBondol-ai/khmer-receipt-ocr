@@ -1,5 +1,3 @@
-"""YOLO Layout Detection and OCR Pipeline Stage."""
-
 from __future__ import annotations
 
 from typing import Any
@@ -74,8 +72,10 @@ class DetectionAndOcrStage(PipelineStage):
             for class_id in [int(box.cls[0])]
         ]
 
-        if self.ocr_engine and self.ocr_engine.available:
-            backend = context.ocr_backend or self.ocr_engine.backend_name
+        backend = context.ocr_backend or (
+            self.ocr_engine.backend_name if self.ocr_engine else ""
+        )
+        if self.ocr_engine and self.ocr_engine.is_backend_available(backend):
             texts = self.ocr_engine.read_regions(
                 image,
                 [b[3] for b in boxes],

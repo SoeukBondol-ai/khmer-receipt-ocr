@@ -1,0 +1,114 @@
+\chapter{METHODOLOGY}
+\englishfont
+\setstretch{1.5}  % Set 1.5 line spacing
+\section{System Workflow}
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width = \linewidth]{img/md_process_flow.png}
+    \caption{Overall Project Workflow}
+    \label{fig:project-flow}
+\end{figure}
+This section outlines the overall system workflow employed in the project. The workflow highlights the sequential interactions and data flow among various components to achieve the intended objectives effectively. Figure \ref{fig:project-flow} illustrates the structured approach followed throughout the project lifecycle. The system architecture begins with data input and user interaction, where users communicate with the system through predefined platforms. The input data is processed by the core processing module, which employs natural language understanding and generation techniques to interpret user queries and generate appropriate responses.
+
+The next step involves interaction with external APIs and storage systems for retrieving and storing information. These processes ensure seamless integration of data and services to enhance the conversational experience. Finally, the processed output is relayed back to the user interface, completing the workflow cycle.
+
+This approach emphasizes modular design, allowing for scalability and flexibility. The structured flow ensures efficient communication between components and a smooth user experience.
+
+\subsection{Data Integration}
+This section describes how various data sources are integrated into the chatbot system. The chatbot must interact with energy-related datasets for reporting, analysis, and forecasting. Additionally, it will process car booking information, ensuring structured validation and communication between users, administrators, and drivers.
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.9\linewidth]{img/md_data_energy_intergration.png}
+    \caption{Overflow of energy data integrated with Mongod}
+    \label{fig:energy-data-sources}
+\end{figure}
+\subsubsection{Energy and Car Booking Data Source}
+
+\section{Project Structure}
+
+The project follows a modular structure, ensuring maintainability and scalability. It consists of:
+\begin{itemize}
+    \item \textbf{Chatbot Engine:} Built using Rasa Open Source for Natural Language Processing (NLP) and dialogue management.
+    \item \textbf{Backend System:} Manages data storage, authentication, and API communication.
+    \item \textbf{Frontend Interface:} Provides a user-friendly interaction layer using HTML, CSS, and JavaScript.
+    \item \textbf{Integration Layer:} Ensures seamless communication between modules.
+\end{itemize}
+
+
+\section{Design Story and Intent Creation}
+To enable the chatbot to understand user queries, stories and intents are created in Rasa. 
+\begin{itemize}
+    \item Intents define user requests such as querying energy reports, booking cars, or checking system status.
+    \item Stories are structured dialogues that guide the bot’s responses based on user inputs.
+    \item Slot filling and entity extraction ensure that required details are collected before completing an action.
+\end{itemize}
+
+\section{Function Implementation}
+This section outlines how key chatbot functions are implemented:
+\begin{itemize}
+    \item \textbf{Energy Report Generation:} Fetching real-time and historical energy data.
+    \item \textbf{Car Booking Management:} Ensuring all booking details are validated and stored correctly.
+    \item \textbf{User and Admin Notifications:} Keeping all stakeholders updated on booking confirmations and issues.
+    \item \textbf{Data Analysis and Forecasting:} Implementing machine learning models for energy consumption predictions.
+\end{itemize}
+
+\section{Model Configuration}
+The chatbot's machine learning models require proper configuration, including:
+\begin{itemize}
+    \item \textbf{NLP Model:} Training Rasa's pipeline using a combination of pre-trained embeddings and custom training data.
+    \item \textbf{Dialogue Management:} Defining stories and policies to optimize conversational flow.
+    \item \textbf{Validation Rules:} Ensuring user-provided data meets expected formats before processing requests.
+\end{itemize}
+
+\section{Design Interface}
+The chatbot's interface is developed to provide a seamless user experience. It includes:
+\begin{itemize}
+    \item \textbf{Web-Based UI:} Built using HTML, CSS, and JavaScript.
+    \item \textbf{Dashboard:} Displays energy data, analytics, and system status.
+    \item \textbf{Car Booking Form:} Ensures accurate input validation before submission.
+    \item \textbf{Chat Window:} Allows real-time interaction with the chatbot.
+\end{itemize}
+
+\section{Bot Deployment}
+The chatbot will be deployed on cloud-based or on-premise servers, ensuring accessibility. Deployment considerations include:
+\begin{itemize}
+    \item \textbf{Hosting Platform:} Cloud services such as AWS, Google Cloud, or a local server.
+    \item \textbf{Scalability:} Ability to handle multiple user queries simultaneously.
+    \item \textbf{Security:} Implementing authentication and data encryption.
+\end{itemize}
+
+\section{Research Materials \& Tools}
+This section covers the datasets, references, and resources used during development:
+\begin{itemize}
+    \item Energy consumption datasets.
+    \item Car booking system datasets.
+    \item Academic papers and case studies related to chatbot development.
+\end{itemize}
+
+\section{Programming Languages \& Framework Libraries}
+The project is implemented using a combination of:
+\begin{itemize}
+    \item \textbf{Python:} Core language for Rasa and backend processing.
+    \item \textbf{JavaScript:} Used for frontend interactivity.
+    \item \textbf{Flask/FastAPI:} Backend API development.
+    \item \textbf{pandas, scikit-learn:} Data processing and analysis.
+\end{itemize}
+
+\section{Computing Devices \& Cloud Platforms}
+The chatbot system will be developed and tested on:
+\begin{itemize}
+    \item Local machines (Windows and macOS).
+    \item Cloud computing platforms (AWS, Google Cloud, or Azure).
+    \item GPU-enabled machines (if required for deep learning models).
+\end{itemize}
+
+\section{Software \& Tools}
+The following tools are used throughout the project:
+\begin{itemize}
+    \item \textbf{Rasa:} Open-source chatbot framework.
+    \item \textbf{MongoDB / PostgreSQL:} Database management.
+    \item \textbf{Postman:} API testing.
+    \item \textbf{VS Code / PyCharm:} Development environment.
+    \item \textbf{Docker:} Containerization for deployment.
+    \item \textbf{Git/GitHub:} Version control and collaboration.
+\end{itemize}

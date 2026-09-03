@@ -1,11 +1,3 @@
-"""Spatial Graph and Reading-Order Table Stage for Receipt Line Items.
-
-Implements 2D geometric alignment based on layout research (Glean / LayoutLM):
-* Sorts detections by top-down, left-to-right reading order.
-* Groups cells into rows using vertical mid-line projection and relative height overlap.
-* Merges multi-line item names and pairs them with their single-line price/quantity cells.
-"""
-
 from __future__ import annotations
 
 import re
@@ -60,33 +52,55 @@ class SpatialTableStage(PipelineStage):
                 )
             )
 
-        merged = self._dedupe_items(raw_items)
+        # Merge orphaned description lines into preceding line items (CORD multi-line standard)
+        consolidated = self._merge_continuation_lines(raw_items)
+        merged = self._dedupe_items(consolidated)
         context.line_items = self._finalize_items(merged)
         return context
 
     @staticmethod
+    def _merge_continuation_lines(items: list[ReceiptLineItem]) -> list[ReceiptLineItem]:
+        """Merge description-only rows into the preceding item with price."""
+        consolidated: list[ReceiptLineItem] = []
+        for item in items:
+            if (
+                item.name
+                and not item.price
+                and not item.quantity
+                and consolidated
+                and consolidated[-1].name
+                and consolidated[-1].price is not None
+            ):
+                # Attach as continuation of the preceding item
+                prev = consolidated[-1]
+                prev.name = f"{prev.name} {item.name}".strip()
+                prev.confidence = max(prev.confidence, item.confidence)
+            else:
+                consolidated.append(item)
+        return consolidated
+
+    @staticmethod
     def cluster_cells_into_rows(
-        cells: list[ReceiptDetection], vertical_threshold: float = 0.4
+        cells: list[ReceiptDetection], vertical_threshold: float = 0.5
     ) -> list[list[ReceiptDetection]]:
-        """Cluster 2D bounding boxes into horizontal table rows."""
-        # Reading-order sort: top-to-bottom primary, left-to-right secondary
-        sorted_cells = sorted(cells, key=lambda c: (c.bbox[1], c.bbox[0]))
+        """Cluster 2D bounding boxes into horizontal table rows using adaptive center distance."""
+        # Sort boxes primarily by vertical center (Y)
+        sorted_cells = sorted(
+            cells, key=lambda c: ((c.bbox[1] + c.bbox[3]) / 2, c.bbox[0])
+        )
         rows: list[list[ReceiptDetection]] = []
 
         for cell in sorted_cells:
-            c_top, c_bottom = cell.bbox[1], cell.bbox[3]
-            c_height = max(1.0, c_bottom - c_top)
+            c_center_y = (cell.bbox[1] + cell.bbox[3]) / 2
+            c_height = max(1.0, cell.bbox[3] - cell.bbox[1])
 
             placed = False
             for row in rows:
-                r_top = min(item.bbox[1] for item in row)
-                r_bottom = max(item.bbox[3] for item in row)
-                r_height = max(1.0, r_bottom - r_top)
+                row_center_y = sum((item.bbox[1] + item.bbox[3]) / 2 for item in row) / len(row)
+                avg_row_height = sum(item.bbox[3] - item.bbox[1] for item in row) / len(row)
+                tolerance = max(c_height, avg_row_height) * 0.65
 
-                overlap = min(c_bottom, r_bottom) - max(c_top, r_top)
-                min_height = min(c_height, r_height)
-
-                if overlap >= vertical_threshold * min_height:
+                if abs(c_center_y - row_center_y) <= tolerance:
                     row.append(cell)
                     placed = True
                     break

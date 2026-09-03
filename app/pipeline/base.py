@@ -11,6 +11,7 @@ import numpy as np
 from PIL import Image
 
 from app.schemas.receipt import (
+    PreprocessingInfo,
     ReceiptAnalysisResponse,
     ReceiptDetection,
     ReceiptField,
@@ -60,6 +61,9 @@ class PipelineContext:
             detections=self.detections,
             image_width=self.image_width,
             image_height=self.image_height,
+            preprocessing=PreprocessingInfo.model_validate(
+                self.metadata.get("preprocessing", {})
+            ),
             ocr_available=self.ocr_available,
             ocr_backend=self.ocr_backend,
         )

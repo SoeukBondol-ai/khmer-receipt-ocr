@@ -1,0 +1,190 @@
+\chapter*{APPENDICES}
+\addcontentsline{toc}{chapter}{APPENDICES}
+\englishfont
+\fonttitleT \khmerfontS
+
+\appendix
+\section*{Appendix A: Chatbot Intents and Entities Definitions}
+\addcontentsline{toc}{section}{Appendix A: Chatbot Intents and Entities Definitions}
+\subsection*{List of Intents}
+\begin{itemize}
+  \item \texttt{query\_energy\_usage}
+  \item \texttt{query\_forecast}
+  \item \texttt{query\_energy\_trend}
+  \item \texttt{query\_energy\_consumed}
+  \item \texttt{switch\_language}
+\end{itemize}
+
+\subsection*{Sample User Utterances}
+\begin{itemize}
+  \item \texttt{query\_energy\_usage}: "How much energy did I use yesterday?"
+  \item \texttt{query\_forecast}: "Can you predict energy usage for next week?"
+  \item \texttt{query\_energy\_trend}: "Can you show me the energy trend for today?"
+  \item \texttt{query\_energy\_consumed}: "What’s the total energy consumed this week?"
+  \item \texttt{switch\_language}: "Please switch to Khmer"
+\end{itemize}
+
+\newpage
+\section*{Appendix B: Rasa Domain and Configuration Files}
+\addcontentsline{toc}{section}{Appendix B: Rasa Domain and Configuration Files}
+\subsection*{Sample \texttt{domain.yml}}
+\begin{verbatim}
+intents:
+  - query_energy_usage
+  - query_forecast
+  - query_energy_trend
+  - query_energy_consumed
+  - switch_language
+
+responses:
+  utter_ask_energy_usage:
+    - text: "Please specify the date range for energy usage."
+  utter_ask_forecast_period:
+    - text: "For which period would you like the energy forecast?"
+\end{verbatim}
+
+\subsection*{Sample \texttt{config.yml}}
+\begin{verbatim}
+pipeline:
+  - name: "SpacyNLP"
+    model: "en_core_web_lg"
+    case_sensitive: False
+  - name: SpacyTokenizer
+  - name: "SpacyFeaturizer"
+    pooling: "mean"
+  - name: RegexFeaturizer
+  - name: CountVectorsFeaturizer
+    analyzer: "word"
+    min_ngram: 1
+    max_ngram: 2
+  - name: CountVectorsFeaturizer
+    analyzer: "char_wb"
+    min_ngram: 3
+    max_ngram: 5
+  - name: DIETClassifier
+    epochs: 300
+    constrain_similarities: True
+    learning_rate: 0.002
+    dropout_rate: 0.2
+  - name: EntitySynonymMapper
+  - name: FallbackClassifier
+    threshold: 0.7
+    ambiguity_threshold: 0.1
+  - name: ResponseSelector
+    epochs: 150
+    constrain_similarities: True
+policies:
+  - name: MemoizationPolicy
+  - name: RulePolicy
+    core_fallback_threshold: 0.7
+    core_fallback_action_name: "action_out_of_scope"
+    enable_fallback_prediction: True
+  - name: UnexpecTEDIntentPolicy
+    max_history: 5 # Reduced max history
+    epochs: 100 # Reduced epochs
+  - name: TEDPolicy
+    epochs: 300
+    max_history: 12 # Reduced max history
+    constrain_similarities: True
+\end{verbatim}
+
+\section*{Appendix C: Deep Learning Learning Model Details}
+\addcontentsline{toc}{section}{Appendix D: Machine Learning Model Details}
+\subsection*{Model Architecture}
+\begin{verbatim}
+Model: "LSTM"
+Layer (type)                 Output Shape              Param #
+=================================================================
+lstm (LSTM)                  (None, 50)               10,400 
+dense (Dense)                (None, 1)                 51
+=================================================================
+Total params: 31,355
+Trainable params: 10,451
+Non-trainable params: 0 
+Optimizer params: 20,904
+
+\end{verbatim}
+
+\subsection*{Training Parameters}
+\begin{itemize}
+  \item Epochs: 30
+  \item Batch size: 16
+  \item Optimizer: Adam
+\end{itemize}
+
+\subsection*{Sample Training Code}
+\begin{verbatim}
+model.compile(optimizer='adam', loss='mse')
+model.fit(X_train, y_train, epochs=50, batch_size=32)
+\end{verbatim}
+
+\section*{Appendix D: System Deployment Scripts and Docker Configurations}
+\addcontentsline{toc}{section}{Appendix G: System Deployment Scripts and Docker Configurations}
+\subsection*{Sample \texttt{Dockerfile}}
+\begin{verbatim}
+FROM rasa/rasa:3.6.21
+COPY . /app
+WORKDIR /app
+CMD ["run", "--enable-api"]
+\end{verbatim}
+
+\subsection*{Sample \texttt{docker-compose.yml}}
+\begin{verbatim}
+version: '3.8'
+services:
+  rasa:
+    build: .
+    ports:
+      - "5005:5005"
+  action_server:
+    image: rasa/rasa-sdk:3.6.2
+    ports:
+      - "5055:5055"
+\end{verbatim}
+
+\subsection*{API Example}
+\begin{verbatim}
+POST /webhooks/rest/webhook
+{
+  "sender": "user",
+  "message": "Show me energy usage"
+}
+\end{verbatim}
+
+% ---------- NEW: NLU Evaluation Artefacts -------------------------------
+\section*{Appendix E: NLU Evaluation Artefacts}\label{app:nlu-report}
+\label{rasa-evaluation}
+\addcontentsline{toc}{section}{Appendix G: NLU Evaluation Artefacts}
+
+\subsection*{Rasa Commands For Evaluation}
+\label{ap:rasa_evaluation}
+The following Rasa commands were used to evaluate the NLU model:
+really 
+\begin{itemize}
+    \item \texttt{rasa test nlu --nlu train\_test\_split/test\_data.yml} - This command evaluates the model on the NLU component using a test dataset.
+    \item \texttt{rasa train core --stories data/story/stories\_energy2.yml --domain domain/domain.yml} - This command trains the core model based on stories, using the specified domain files.
+    \item \texttt{rasa test core --stories data/story/stories\_energy2.yml --out results} - This command tests the performance of the trained core model on the provided stories and stores the results in the specified directory.Detials reports https://tinyurl.com/2p4vvr7n 
+\end{itemize}
+
+
+\section*{Appendix F: Project Layout }
+\label{project-structure}
+\addcontentsline{toc}{section}{Appendix K: Project Layout and CLI Commands}
+
+\subsection*{Directory Snapshot}
+\begin{Verbatim}[fontsize=\scriptsize]
+API_V1/
+ ├── actions/                % custom Python actions
+ ├── data/
+ │    ├── nlu/               % seven domain-specific NLU files
+ │    ├── story/             % eight story files
+ │    └── rules.yml
+ ├── domain/                 % domain_*.yml per vertical
+ ├── config.yml
+ ├── models/
+ ├── train_test_split/       % auto-generated (train/test)
+ ├── Dockerfile / docker-compose.yml
+ └── main.py                 % FastAPI gateway
+\end{Verbatim}
+
+

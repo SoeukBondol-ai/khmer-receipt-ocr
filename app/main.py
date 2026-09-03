@@ -10,7 +10,7 @@ settings = get_settings()
 app = FastAPI(
     title=settings.app_name,
     version="0.1.0",
-    description="Khmer receipt & invoice analysis API — YOLOv11 + NextSpell OCR.",
+    description="Khmer receipt item extraction API — YOLOv11 V4 + selectable OCR.",
     lifespan=lifespan,
 )
 

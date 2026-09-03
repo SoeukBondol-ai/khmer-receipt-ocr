@@ -1,0 +1,330 @@
+\documentclass[12pt]{report}
+\usepackage{graphicx}
+\usepackage[normalem]{ulem}
+\usepackage{float} % For [H] float specifier
+\setcounter{secnumdepth}{3} % To number subsubsections
+
+% --- Page Layout ---
+\usepackage[a4paper, margin=2cm, left=2cm, right=2cm, top=2cm, bottom=2cm, bindingoffset=0.5cm]{geometry}
+\usepackage[absolute,overlay]{textpos}
+\usepackage{lastpage}  % This package allows referencing the last page 
+\usepackage[utf8]{inputenc}
+\usepackage{forest}
+\usepackage{hyperref}
+% --- Coding ---
+\usepackage{listings}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    frame=single,
+    backgroundcolor=\color{gray!10},
+    breaklines=true
+} % Snap code  python
+
+\usepackage{listings}
+\usepackage{xcolor}
+
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+\lstdefinestyle{mystyle}{
+    backgroundcolor=\color{backcolour},   
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,         
+    breaklines=true,                 
+    captionpos=b,                    
+    keepspaces=true,                 
+    numbers=left,                    
+    numbersep=5pt,                  
+    showspaces=false,                
+    showstringspaces=false,
+    showtabs=false,                  
+    tabsize=2
+}
+
+% yml snapshot
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{cite}
+
+
+
+\lstdefinestyle{yaml}{
+     basicstyle=\color{blue}\footnotesize,
+     rulecolor=\color{black},
+     string=[s]{'}{'},
+     stringstyle=\color{blue},
+     comment=[l]{:},
+     commentstyle=\color{black},
+     morecomment=[l]{-}
+ }
+
+ % Json
+ \usepackage{minted}
+ \usepackage{caption}
+%  \lstset{
+%     basicstyle=\ttfamily,
+%     numbers=1,
+%     numberstyle=\tiny,
+%     stepnumber=1,
+%     numbersep=5pt,
+%     frame=single,
+%     captionpos=b,
+%     language=Python
+% }
+ 
+% \lstset{style=mystyle}
+
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{geometry}
+\usepackage{tabularx}
+\usepackage{caption}
+\usepackage{adjustbox}
+\usepackage{booktabs} % For better table formatting
+\usepackage{array}    % For column formatting
+\usepackage{xcolor}   % For highlighting
+\usepackage{multirow} 
+\usepackage{etoolbox} % Add if not already present
+% for modify preamble of abbreviation
+\usepackage{tabularx} % Add this to your preamble
+\usepackage{array} % add to preamble
+
+\makeatletter
+% Center TABLE OF CONTENTS title
+\patchcmd{\tableofcontents}{\chapter*{\contentsname}}{\chapter*{\centering \contentsname}}{}{}
+
+% Center LIST OF FIGURES title
+\patchcmd{\listoffigures}{\chapter*{\listfigurename}}{\chapter*{\centering \listfigurename}}{}{}
+
+% Center LIST OF TABLES title
+\patchcmd{\listoftables}{\chapter*{\listtablename}}{\chapter*{\centering \listtablename}}{}{}
+
+% Center LIST OF LISTINGS title
+\patchcmd{\lstlistoflistings}{\chapter*{\lstlistlistingname}}{\chapter*{\centering \lstlistlistingname}}{}{}
+
+\makeatother
+
+\usepackage{titlesec} % already in your preamble, keep it
+
+% \makeatletter
+% \patchcmd{\@chapter}
+%   {\addcontentsline{toc}{chapter}{\protect\numberline{\thechapter}#1}}
+%   {\addcontentsline{toc}{chapter}{CHAPTER \Roman{chapter}: #1}}
+%   {}{}
+% \makeatother
+
+% ─── Chapter Heading Style with titlesec ─────────────────────────
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries\fontsize{16pt}{18pt}\selectfont}
+  {CHAPTER \Roman{chapter}:}
+  {0.5em}
+  {\centering\MakeUppercase}
+
+
+\titlespacing*{\chapter}
+  {0pt}   % left margin
+  {-30pt} % space before (pull it up)
+  {20pt}  % space after (before text)
+% ──────────────────────────────────────────────────────────────────
+
+
+% --- Font and Typography ---
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\usepackage{xunicode}  
+\usepackage{microtype}  % Improves text spacing
+\usepackage{setspace}   % Line spacing
+\usepackage{titlesec}   % Section and chapter formatting
+
+% --- Khmer Language Support ---
+\newfontface\khmerfont{Khmer OS}
+\newfontfamily\khmerfontF[BoldFont={Khmer OS Muol Light}]{Khmer OS Muol Light}
+\newfontfamily\khmerfontS[BoldFont={Khmer OS Muol Light}]{Khmer OS Siemreap}
+\newfontfamily\englishfont[BoldFont={Times New Roman Bold}]{Times New Roman}
+\newfontfamily\Chinesefonts[Path=fonts/, UprightFont=NotoSansSC-VariableFont_wght.ttf]{NotoSansSC-Internal}
+
+
+\XeTeXlinebreaklocale "khm" % Enable Khmer line breaks
+\XeTeXlinebreakskip = 0pt plus 1pt minus 1pt  
+
+% --- Graphics and Figures ---
+\usepackage{graphicx} % Required for inserting images
+\usepackage{tikz}     % For diagrams and illustrations
+\usetikzlibrary{shapes.geometric, arrows}
+\usepackage{enumitem}
+
+% --- Tables and Colors ---
+\usepackage{xcolor}    % For text and cell coloring
+\usepackage{colortbl}  % Background color in tables
+\usepackage{array}     % Table formatting
+
+% --- Headers, Footers, and TOC ---
+\usepackage{fancyhdr}
+\usepackage{tocloft} 
+\cftfignumwidth=2.3em  % default is 2.3em, increase for 2-digit numbers
+\setlength{\cftsecnumwidth }{3.3em} % section “3.10” box
+% First argument = entry type; second = indent from left margin;
+% third = width reserved for the number+dot
+% \cftsetindents{chapter}{3.3em}      % CHAPTER 1………1
+% \cftsetindents{section}{2.3em}      %     1.1 Section……2
+% \cftsetindents{subsection}{2.3em}%          1.1.1 Subsec…3
+% \cftsetindents{subsubsection}{14em}{2.3em}%               …
+
+% ----------------------------
+% adjust the List of Figures indent
+% ----------------------------
+% set the indent for the figure title itself (usually 0)
+\cftsetindents{figure}{0em}{3.3em}
+% or, if you prefer the simpler length interface:
+%\setlength{\cftfignumwidth}{4em}
+
+% If you want dots (leaders) between title and page number:
+\renewcommand{\cftdot}{.}
+\renewcommand{\cftdotsep}{2}
+% \renewcommand{\thechapter}{\Roman{chapter}}
+\titleformat{\chapter} % Format chapter titles
+  {\centering\normalfont\LARGE\bfseries} % Font style: normal, huge, bold
+  {CHAPTER \Roman{chapter}:} % Chapter number format
+  {0.5em} % Space between chapter number and title
+  {\LARGE\MakeUppercase} % Style of chapter title text
+
+
+% Custom Section
+\titleformat{\section}
+  {\normalfont\Large\bfseries} % Style: Large, bold
+  {\thesection.} % Section number format
+  {1em} % Space between number and title
+  {}
+
+
+
+
+
+\usepackage{caption}
+\captionsetup{labelfont=it}
+\captionsetup{font=it}  % Makes the caption text italic
+
+% Custom Subsection
+\titleformat{\subsection}
+  {\normalfont\large\bfseries} % Style: Bold, slightly smaller
+  {\thesubsection.} % Number format
+  {1em} % Space between number and title
+  {}
+
+
+  
+\renewcommand{\cftchapleader}{\cftdotfill{\cftdotsep}}
+\usepackage{hyperref}  % Clickable links in TOC
+\usepackage{ragged2e}  % Text alignment
+
+\renewcommand{\footrulewidth}{0.4pt}  % Width of the horizontal line
+
+% --- Mathematics and Formatting ---
+\usepackage{amsmath} 
+\usepackage{fix-cm}    % Fix font sizing issues
+
+% --- Citations and References ---
+
+
+% --- Custom Font Sizes ---
+\newcommand{\fonttitleF}{\fontsize{18pt}{1.5cm}\selectfont}
+\newcommand{\fonttitleS}{\fontsize{14pt}{0.5cm}\selectfont}
+\newcommand{\fonttitleT}{\fontsize{12pt}{0.7cm}\selectfont}
+\newcommand{\fonttitleFo}{\fontsize{16pt}{1cm}\selectfont}
+\newcommand{\fonttitleFif}{\fontsize{11pt}{1cm}\selectfont}
+\renewcommand{\bibname}{REFERENCES}
+
+\begin{document}
+% Front matter page numbering in roman
+\pagenumbering{roman}
+
+% --- Cover Pages ---
+\input{cover}
+\input{cover2}
+\input{cover3}
+
+% --- Chapters and Sections ---
+\include{Chapter/1_acknowlegement}
+\include{Chapter/2_summary}
+\include{Chapter/3_abstract}
+\include{Chapter/4_abbreviation}
+
+% --- Table of Contents, Figures, and Tables ---
+\clearpage
+\phantomsection
+\begin{center}
+\LARGE \bfseries TABLE OF CONTENTS
+\end{center}
+\vspace{-3em}
+\addcontentsline{toc}{chapter}{TABLE OF CONTENTS}
+% Temporarily disable default title
+\renewcommand{\contentsname}{}
+\tableofcontents
+
+
+\clearpage
+\phantomsection
+\begin{center}
+\LARGE \bfseries LIST OF FIGURES
+\end{center}
+\vspace{-4em}
+\addcontentsline{toc}{chapter}{LIST OF FIGURES}
+\renewcommand{\listfigurename}{}
+\listoffigures
+
+
+\clearpage
+\phantomsection
+\begin{center}
+\LARGE \bfseries LIST OF TABLES
+\end{center}
+\vspace{-3em}
+\addcontentsline{toc}{chapter}{LIST OF TABLES}
+\renewcommand{\listtablename}{}
+\listoftables
+
+% \clearpage
+% \phantomsection
+% \begin{center}
+% \LARGE \bfseries LIST OF LISTINGS
+% \end{center}
+% \vspace{-3em}
+% \addcontentsline{toc}{chapter}{LIST OF LISTINGS}
+% \renewcommand{\lstlistlistingname}{}
+% \lstlistoflistings
+% change the title that \lstlistoflistings uses:
+\renewcommand{\lstlistlistingname}{LIST OF CODE LINES}
+
+
+\clearpage
+\phantomsection
+% \begin{center}
+% \LARGE \bfseries LIST OF LISTINGS
+
+\addcontentsline{toc}{chapter}{\lstlistlistingname}
+\vspace{-3em}
+\lstlistoflistings
+
+
+
+
+% Switch to arabic numbering for main chapters
+\clearpage
+\pagenumbering{arabic}
+
+\include{Chapter/5_Introduction}
+\include{Chapter/6_LiteratureReview}
+\include{Chapter/7_Related_Technology}
+% \include{Chapter/8_METHODOLOGY}
+\include{Chapter/9_Result_and_Discussion}
+\include{Chapter/10_Conclusions}
+\include{Chapter/11_References}
+\include{Chapter/12_appendices}
+
+\end{document}

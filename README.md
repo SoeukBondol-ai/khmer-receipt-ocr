@@ -38,18 +38,15 @@ curl -X POST http://localhost:8000/api/v1/analyze \
 }
 ```
 
-No hardcoded regex extraction — the model already knows the seven fields
-(`model/E_Invoice_YOLO_Model_V3.pt`):
+The V4 detector focuses on four fields needed for item extraction
+(`model/best_v4.pt`):
 
 | class_id | class_name |
 |----------|------------|
-| 0 | `Date` |
-| 1 | `InvoiceNumber` |
-| 2 | `Item` |
-| 3 | `MerchantName` |
-| 4 | `Price` |
-| 5 | `Quantity` |
-| 6 | `TotalValue` |
+| 0 | `Item` |
+| 1 | `Price` |
+| 2 | `Quantity` |
+| 3 | `TotalValue` |
 
 ## API Endpoints
 
@@ -60,11 +57,6 @@ No hardcoded regex extraction — the model already knows the seven fields
 
 `POST /api/v1/analyze` accepts a multipart file upload (`file`). It returns:
 
-- `date` — best `Date` detection + OCR text
-- `date_iso` — the date normalized to ISO 8601 (`YYYY-MM-DD`), with a fallback
-  that scans every detection when the Date box itself is empty/mangled
-- `merchant_name` — best `MerchantName` detection + OCR text
-- `invoice_number` — best `InvoiceNumber` detection + OCR text
 - `total_value` — best `TotalValue` detection + OCR text
 - `line_items` — `Item`/`Price`/`Quantity` grouped into rows
 - `totals` — normalized `total_value` + the integrity cross-check (see below)
@@ -73,7 +65,11 @@ No hardcoded regex extraction — the model already knows the seven fields
 - `duplicate_of` — `receipt_id` of an identical receipt seen before, else `null`
 - `artifacts` — bucket keys/URLs of the paired artifacts when storage is on
 - `detections` — the raw list of every detection (class, bbox, confidence, OCR text)
-- `ocr_backend` — `"nextspell"`, `"tesseract"`, or `"none"`
+- `ocr_backend` — `"hybrid"`, `"kiri"`, `"paddleocr"`, `"nextspell"`,
+  `"easyocr"`, `"darayut"`, or `"none"`. EasyOCR is English/numeric-only because its
+  official pretrained language set does not include Khmer.
+  Darayut is an experimental Khmer recognizer loaded from a pinned revision of
+  `Darayut/khmer-text-recognition` and receives the text crops detected by YOLO.
 
 ## Preprocessing before inference
 
@@ -237,7 +233,7 @@ Then point `TESSERACT_CMD` at it in `.env`.
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `YOLO_MODEL_PATH` | `model/E_Invoice_YOLO_Model_V3.pt` | Trained YOLOv11 weights |
+| `YOLO_MODEL_PATH` | `model/best_v4.pt` | V4 YOLOv11 weights (4 classes) |
 | `YOLO_CONFIDENCE_THRESHOLD` | `0.25` | Detection confidence cutoff |
 | `BUCKET_NAME` | — | S3-compatible bucket (enables auto-upload) |
 | `BUCKET_REGION` | — | e.g. `ap-southeast-1` (omit for GCS/MinIO/R2 endpoints) |
@@ -284,7 +280,7 @@ backend/
       training.py                # active-learning collector (crops + manifest)
       amounts.py                 # money parsing + totals validation
       dates.py                   # date parsing/normalization (ISO)
-      labels.py                  # canonical 7-class mapping
+      labels.py                  # canonical V4 4-class mapping
       imaging.py                 # image helpers (jpeg_bytes, blank_image)
       storage.py                 # S3-compatible artifact upload
   scripts/
@@ -292,8 +288,8 @@ backend/
     predict_receipt.py           # simple class+bbox prediction demo
     review_labels.py             # interactive labeling of flagged crops
     export_training_data.py      # reviewed data → YOLO dataset
-    finetune.py                  # V3 → V4 transfer-learning fine-tune
-  model/E_Invoice_YOLO_Model_V3.pt  # trained YOLOv11 V3 weights (7 classes)
+    finetune.py                  # continue training from the V4 weights
+  model/best_v4.pt               # trained YOLOv11 V4 weights (4 classes)
   tests/                         # pytest suite
 ```
 
@@ -306,7 +302,7 @@ independently: OCR backends live in `ocr.py`, money in `amounts.py`, dates in
 ```bash
 uv run python scripts/predict_receipt.py \
   --image receipt.jpg \
-  --model model/E_Invoice_YOLO_Model_V3.pt \
+  --model model/best_v4.pt \
   --conf 0.25
 ```
 

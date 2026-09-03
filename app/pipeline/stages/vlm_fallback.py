@@ -1,34 +1,9 @@
-"""Multi-Model VLM Fallback Stage for High-Uncertainty Receipts.
-
-Triggers secondary model verification when the primary YOLO + OCR pass returns:
-1. Low confidence fields (confidence < low_conf_threshold)
-2. Total validation mismatches (totals.matches == False)
-3. Missing critical fields (e.g. TotalValue or Date)
-
-The stage is configurable and optional. By default (``backend`` empty) it is a
-CPU-only no-op that simply records the trigger reasons and a warning. When a
-``backend`` is configured it is lazily imported and invoked with the receipt
-context, and its output is recorded under ``context.metadata["vlm_result"]``.
-"""
-
 from __future__ import annotations
 
 from app.pipeline.base import PipelineContext, PipelineStage
 
 
 class VlmFallbackStage(PipelineStage):
-    """Secondary fallback verification stage for uncertain predictions.
-
-    Args:
-        low_conf_threshold: Detections below this confidence are flagged.
-        backend: Optional dotted module path, or ``"module:attr"`` pointing at a
-            specific callable. When empty/None, the stage only records trigger
-            reasons and a warning (CPU-only default). When set, the target is
-            lazily imported and invoked as ``callable(context)``; its return
-            value is stored in ``context.metadata["vlm_result"]``. A module
-            without an explicit ``:attr`` must expose a ``run`` callable.
-        enabled: When False, the stage returns the context untouched.
-    """
 
     def __init__(
         self,
@@ -69,11 +44,6 @@ class VlmFallbackStage(PipelineStage):
         # Condition 2: Missing key fields
         if not context.total_value.value:
             reasons.append("missing_total_value")
-        if not context.invoice_number.value:
-            reasons.append("missing_invoice_number")
-        if not context.date.value:
-            reasons.append("missing_date")
-
         # Condition 3: Low confidence fields
         low_conf_fields = [
             d for d in context.detections if d.confidence < self.low_conf_threshold

@@ -1,7 +1,7 @@
-"""Run the custom YOLOv11 (V3) receipt detector and store linked artifacts.
+"""Run the custom YOLOv11 V4 receipt detector and store linked artifacts.
 
-The V3 model detects 7 hierarchical receipt classes:
-    0 Date  1 InvoiceNumber  2 Item  3 MerchantName  4 Price  5 Quantity  6 TotalValue
+The V4 model detects 4 receipt classes:
+    0 Item  1 Price  2 Quantity  3 TotalValue
 
 Every run produces a *paired* set of artifacts that share one ``receipt_id``
 (a UUID), so the annotated image and its JSON always "attach" to each other:
@@ -47,22 +47,25 @@ from app.services.imaging import jpeg_bytes
 from app.services.labels import CLASS_NAMES
 from app.services.storage import BucketStorage
 
-DEFAULT_MODEL = Path("model/E_Invoice_YOLO_Model_V3.pt")
-DEFAULT_CONFIDENCE = 0.50
+DEFAULT_MODEL = Path("model/best_v4.pt")
+DEFAULT_CONFIDENCE = 0.25
 OUTPUT_DIR = Path("storage/detections")
+
+from dotenv import load_dotenv
+load_dotenv()
 
 # Bucket configuration (see .env.sample). Upload is skipped unless BUCKET_NAME is set.
 STORAGE = BucketStorage(
     bucket_name=os.getenv("BUCKET_NAME", "").strip(),
     region=os.getenv("BUCKET_REGION", "").strip() or None,
     endpoint_url=os.getenv("BUCKET_ENDPOINT_URL", "").strip() or None,
-    prefix=os.getenv("BUCKET_PREFIX", "e-invoice").strip(),
+    prefix=os.getenv("BUCKET_PREFIX", "receipts").strip(),
 )
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Detect receipt layout fields with the custom YOLOv11 V3 model.",
+        description="Detect receipt fields with the custom YOLOv11 V4 model.",
     )
     parser.add_argument(
         "--image",

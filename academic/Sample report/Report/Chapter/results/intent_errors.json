@@ -1,0 +1,18 @@
+[
+  {
+    "text": "Please provide me with a trend analysis chart displaying the energy consumption data from two days ago, including any significant increases or decreases in usage.",
+    "intent": "query_energy_meter_trending_for_two_day_ago",
+    "intent_prediction": {
+      "name": "query_energy_day_before_yesterday",
+      "confidence": 0.39711013436317444
+    }
+  },
+  {
+    "text": "Could you create a visual representation of the energy consumption trend for the last year using a line graph, helping me analyze how energy usage changed over the course of the year?",
+    "intent": "query_energy_meter_trending_for_last_year",
+    "intent_prediction": {
+      "name": "query_energy_meter_trending_for_recent_year",
+      "confidence": 0.5247504115104675
+    }
+  }
+]

@@ -1,19 +1,3 @@
-"""Schemas for the unified YOLO-based receipt analysis endpoint.
-
-This replaces the multi-step OCR → extract → layout flow. The trained V3
-model already detects the seven receipt fields, so the API returns them
-directly:
-
-    class_id  class_name
-    0         Date
-    1         InvoiceNumber
-    2         Item
-    3         MerchantName
-    4         Price
-    5         Quantity
-    6         TotalValue
-"""
-
 from pydantic import BaseModel, Field
 
 
@@ -28,7 +12,7 @@ class ReceiptDetection(BaseModel):
 
 
 class ReceiptField(BaseModel):
-    """A top-level field extracted from a single detection (e.g. invoice number)."""
+    """A top-level field extracted from a single detection (e.g. total value)."""
 
     value: str | None = None
     confidence: float = Field(ge=0.0, le=1.0, default=0.0)
@@ -78,6 +62,17 @@ class ReceiptTotals(BaseModel):
     warnings: list[str] = Field(default_factory=list)
 
 
+class PreprocessingInfo(BaseModel):
+    """Image corrections applied before YOLO detection and crop OCR."""
+
+    enabled: bool = True
+    perspective_warped: bool = False
+    deskew_angle: float = 0.0
+    scale: float = 1.0
+    contrast: bool = False
+    trimmed: bool = False
+
+
 class ReceiptAnalysisResponse(BaseModel):
     """Result of analyzing a receipt image in a single call."""
 
@@ -110,5 +105,10 @@ class ReceiptAnalysisResponse(BaseModel):
     detections: list[ReceiptDetection] = Field(default_factory=list)
     image_width: int | None = None
     image_height: int | None = None
+    preprocessing: PreprocessingInfo = Field(default_factory=PreprocessingInfo)
+    processed_image_data_url: str | None = Field(
+        default=None,
+        description="Downsampled JPEG preview of the exact corrected image used by YOLO",
+    )
     ocr_available: bool = True
     ocr_backend: str = ""

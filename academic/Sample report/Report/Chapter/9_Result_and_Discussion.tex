@@ -1,0 +1,601 @@
+\chapter{RESULTS AND DISCUSSIONS}
+\englishfont
+\setstretch{1.5}  % Set 1.5 line spacing
+\section{Overview}
+This chapter presents the results obtained from the energy data preprocessing, visualization, forecasting models, and chatbot functionalities as implemented in this study. The findings are analyzed and discussed in the context of improving energy management and operational efficiency within Yorkmars Cambodia Garment MFG Co., Ltd. Each section correlates with the objectives outlined earlier, demonstrating the effectiveness of the applied techniques and technologies.
+
+\section{Data Preprocessing Results}
+
+Data preprocessing is a crucial step that prepares raw data for accurate and reliable analysis and forecasting. In this study, the preprocessing focused on correcting data types, transforming skewed features, and detecting and treating outliers to ensure the quality of the energy dataset.
+\subsection{Data Cleaning and Type Conversion}
+The raw dataset contained datetime information as strings, mixed data types, and occasionally inconsistent formats. The created\_at and date columns were converted into proper datetime formats to facilitate time-based analysis and sorting. Additional temporal features, such as day of the week, week number, month, and year, were extracted from the created\_at timestamp to support multi-scale temporal analysis.
+
+The dataset was then sorted by created\_at to maintain chronological order, essential for time series modeling.
+\subsection{ Feature Transformation and Skewness Correction}
+
+Several key numerical features exhibited substantial skewness, which can negatively impact modeling performance. The Yeo-Johnson power transformation was applied to normalize distributions without requiring strictly positive values, unlike the Box-Cox transform.
+
+Post-transformation, the skewness of key features such as PowerFactorA, Frequency, and TotalEnergyConsumed was notably reduced, enabling better modeling stability.
+\subsection{Outliers Dection and Treatment}
+Initial outlier detection using interquartile range (IQR) and standard deviation methods revealed a high percentage of extreme values, particularly in current, active power, and energy consumption features. For example, before transformation, features such as \textbf{ActivePowerA} and \textbf{EnergyConsumedB} showed outlier percentages exceeding 10\%.
+After applying the Yeo-Johnson transformation, the percentage of outliers dramatically decreased for most features (Figure \ref{tab:outlier_transformation}). Most notably, power factor features and total energy consumed showed zero detectable outliers, demonstrating the effectiveness of the transformation in stabilizing data distributions.
+
+\begin{table}[h]
+\centering
+\caption{Outlier Reduction Effectiveness Before and After Transformation}
+\label{tab:outlier_transformation}
+\begin{tabular}{|l|c|c|}
+\hline
+\textbf{Feature} & \textbf{Outliers (\%) Before} & \textbf{Outliers (\%) After} \\
+\hline
+PowerFactorA         & 0.95  & 0.00  \\
+PowerFactorB         & 0.93  & 0.00  \\
+PowerFactorC         & 0.80  & 0.00  \\
+Frequency            & 0.74  & 0.74  \\
+Temperature          & 2.28  & 1.99  \\
+DeviceStatus         & 2.82  & 0.00  \\
+TotalVoltage         & 0.59  & 0.57  \\
+TotalCurrent         & 9.89  & 0.00  \\
+TotalActivePower     & 14.81 & 16.10 \\
+TotalReactivePower   & 0.00  & 0.00  \\
+TotalPowerFactor     & 0.80  & 0.00  \\
+TotalEnergyConsumed  & 11.65 & 0.00  \\
+\hline
+\end{tabular}
+\end{table}
+% \subsection{Feature Correlation Analysis}
+% Understanding relationships between features is essential for both forecasting and anomaly detection. A correlation heatmap was generated to visualize pairwise correlations among key numerical features after and before transformation.
+% The comparative heatmaps in Figures \ref{rawdataset} and \ref{fig:cleandatametrics} illustrate the impact of data transformation on feature correlation with total energy consumption. In the raw dataset (Fig. \ref{rawdataset}), several features exhibited weak or noisy correlations—particularly eg: reverse\_energy\_a . After transformation (Fig. \ref{fig:cleandatametrics}), these extraneous variables were removed or refined, resulting in a cleaner and more interpretable correlation structure. Notably, core features such as TotalActivePower, TotalCurrent, and TotalPowerFactor maintained or strengthened their associations with TotalEnergyConsumed, while irrelevant or noisy dimensions were suppressed. This refinement enhances the dataset's predictive quality and confirms that transformation not only reduces outliers (as shown in Table~\ref{tab:outlier_treatment}) but also improves structural coherence, facilitating more robust and interpretable forecasting models.
+
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=0.75\linewidth]{img/rawdatasetmetrics.png}
+%     \caption{Headmap Effectiveness Raw Dataset}
+%     \label{fig:rawdatametrics}
+% \end{figure}
+
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=0.75\linewidth]{img/cleandatasetmetrics.png}
+%     \caption{Headmap Effectiveness after transformation }
+%     \label{fig:cleandatametrics}
+% \end{figure}
+\subsection{Summary of Preprocessing Impact}
+The combined preprocessing steps—timestamp conversion, negative value correction, missing data handling, outlier detection, and skewness transformation—prepared a high-quality dataset ready for energy visualization and forecasting modeling.
+
+These data preprocessing improvements are critical for enhancing the reliability of the energy consumption patterns uncovered in Section \ref{sec:visualization} and the forecasting models evaluated in Section \ref{sec:evaluation}. The clean and transformed dataset provides a solid foundation for building accurate predictive models and reliable chatbot-driven monitoring tools.
+
+\section{Energy Data Visualization}
+
+Effective visualization of energy data plays a crucial role in understanding consumption patterns, identifying operational characteristics, and supporting strategic decisions for energy management. This section presents comprehensive visual analyses of the energy dataset across multiple temporal scales and operational dimensions. The visualizations were generated using the methods detailed in Section~\ref{sec:visualization}.
+
+\subsection{Temporal Energy Consumption Analysis}
+
+For quantiying and visualize total energy comsumption over different time frames hourly, daily, weekly, monthly, and yearly and assess consumtion trends and percentage contributions across meters A, B and C by utility time series techniques like rolling transformation , Check in figure below about all the of visualization 
+\subsubsection*{Total Energy Consumption across Meters A, B, and C}
+To demonstrate the distribution of total energy consumption across Meters A, B, and C, the presents charts based on different time frames. Below are summarized sample results generated for each time frame
+\begin{itemize}
+\item \textbf{The presenting of total energy and percentage across meters}
+\end{itemize}
+A pie chart is used to present the percentages of total energy consumption across different time frames: hourly, daily, weekly, monthly, and yearly.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\linewidth]{img/total_enegyconsumed_percent_abc and_total.png}
+    \caption{Pie chart presenting total energy consumption across time frames}
+    \label{fig:total_energy_consumption}
+\end{figure}
+The pie chart in Figure~\ref{fig:total_energy_consumption} illustrates the percentage contributions of total energy consumption across Meters A, B, and C. 
+
+\textbf{Note:} The figure shown is based on a selected \textit{daily or hourly} time frame. For contextual understanding, the same pie chart structure was used to analyze energy consumption across various other time frames (specific date, weekly, monthly, and yearly). The values below summarize sample results for each frame.
+
+\begin{itemize}
+
+    \item \textbf{Hourly/Daily (Thursday, May 22, 2025)}\
+    Energy distribution on the selected day was:
+    \begin{itemize}
+        \item \textbf{Energy B}: 40.3\% (6,164.83 kWh)
+        \item \textbf{Energy C}: 36.7\% (5,617.95 kWh)
+        \item \textbf{Energy A}: 23.0\% (3,510.25 kWh)
+    \end{itemize}
+    \textit{Total Energy Consumed:} \textbf{15,293.03 kWh}
+    
+    \item \textbf{Specific Date (Sunday, April 13, 2025)}\
+    \begin{itemize}
+        \item \textbf{Energy C}: 49.9\% (6,673.05 kWh)
+        \item \textbf{Energy B}: 46.7\% (6,243.34 kWh)
+        \item \textbf{Energy A}: 3.3\% (443.83 kWh)
+    \end{itemize}
+    \textit{Total Energy Consumed:} \textbf{13,360.22 kWh}
+
+    \item \textbf{Weekly (April 13 – April 19, 2025)}\
+    \begin{itemize}
+        \item \textbf{Energy B}: 49.2\% (43,369.81 kWh)
+        \item \textbf{Energy C}: 47.6\% (41,935.98 kWh)
+        \item \textbf{Energy A}: 3.2\% (2,819.29 kWh)
+    \end{itemize}
+    \textit{Total Energy Consumed:} \textbf{88,125.08 kWh}
+
+    \item \textbf{Monthly (May 1 – May 22, 2025)}\
+    \begin{itemize}
+        \item \textbf{Energy C}: 39.2\% (189,510.86 kWh)
+        \item \textbf{Energy B}: 39.0\% (188,404.19 kWh)
+        \item \textbf{Energy A}: 21.8\% (105,375.11 kWh)
+    \end{itemize}
+    \textit{Total Energy Consumed:} \textbf{483,290.16 kWh}
+
+    \item \textbf{Yearly (May 25 – December 30, 2024)}\
+    \begin{itemize}
+        \item \textbf{Energy C}: 34.0\% (503,190.43 kWh)
+        \item \textbf{Energy B}: 33.1\% (490,584.44 kWh)
+        \item \textbf{Energy A}: 32.9\% (487,683.35 kWh)
+    \end{itemize}
+    \textit{Total Energy Consumed:} \textbf{1,481,458.22 kWh}
+\end{itemize}
+
+These results reflect dynamic energy consumption behavior over time. Notably, Energy B and C consistently represent higher portions of usage, although the proportions shift slightly depending on the time frame selected. Such analysis supports strategic energy planning and anomaly detection.
+
+\begin{itemize}
+\item \textbf{The presenting of trending analysis across meters}
+\end{itemize}
+A line chart combination with stack area is used to present the tend of total energy consumption across different time
+frames: hourly,daily, weekly, monthly, and yearly.
+
+\begin{enumerate}
+    \item[a]. \textbf{Trending analysis hourly/dialy}\\
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{img/dialy_day_trending.png}
+    \caption{Trending analysis of hourly/daily fo energy consumption }
+    \label{fig:hourly_dialy}
+\end{figure}
+
+In Figure ~\ref{fig:hourly_dialy}: Hourly/Daily Trending Analysis of Energy Consumption
+This figure presents the hourly energy consumption on May 3, 2025, using a combination of line and stacked area charts. To enhance visual clarity and detect subtle consumption patterns, cubic spline interpolation was applied with a smoothing factor of 300. This technique creates a smooth curve that accurately captures the fluctuation in consumption throughout the day.
+
+The stacked area representation highlights the contribution of individual meters (A, B, and C) to the total energy consumption. Peaks can be observed around 09:00 and 22:00, indicating periods of high usage, while valleys in the curve denote periods of low demand. This fine-grained visualization is essential for understanding operational behavior on a daily basis, identifying peak demand windows, and optimizing load distribution across the meters.
+
+
+\begin{enumerate}
+    \item[b]. \textbf{Trending analysis weekly}\\
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{img/weekly_trending.png}
+    \caption{Trending analysis of weekly fo energy consumption}
+    \label{fig:weekly}
+\end{figure}
+
+In Figure ~\ref{fig:weekly}: Weekly Energy Consumption Trend
+This line chart visualizes daily energy consumption across the three phases (A, B, and C) over the week of April 13–19, 2025. Each series is plotted with distinct markers for clarity, and the overall energy trend is shown with a black dashed line representing the total energy consumption.
+
+Notably, the total energy dips on April 17, corresponding to a drop in energy usage from phase C, which contributes significantly to the total load. In contrast, a recovery in energy usage is observed by April 19, indicating cyclical demand variation likely influenced by operational or environmental factors.
+
+This weekly trend analysis helps in evaluating load balance among phases and identifying irregularities or operational shifts over time, contributing to improved planning and resource optimization.
+
+
+\begin{enumerate}
+    \item[c]. \textbf{Trending analysis monthly}\\
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{img/montly_trending.png}
+    \caption{Trending analysis of monthly fo energy consumption}
+    \label{fig:monthly}
+\end{figure}
+
+In Figure ~\ref{fig:monthly} Monthly Energy Consumption Trend
+This figure presents a dual-view analysis of daily energy consumption for the month of May 2025. The left panel applies a cubic spline interpolation technique to smooth the trends for phases A, B, C, and the total energy, providing a clearer view of the underlying consumption patterns. This smoothing is performed using the \texttt{make\_interp\_spline} function, which fits a third-degree polynomial curve to the time series data.
+
+The smoothed trends reveal a gradual decline in energy consumption during the first half of the month, followed by minor fluctuations towards the end. The total energy consumption curve (black dashed line) highlights a minimum around mid-May, indicating a dip in operational demand.
+
+On the right panel, the raw daily values are plotted using distinct markers for each phase. These values show considerable day-to-day variation, with noticeable spikes on May 10 and May 16, suggesting irregular or peak load events. By comparing smoothed and actual data, stakeholders can distinguish between transient fluctuations and consistent patterns, aiding in more informed energy forecasting and load planning.
+
+
+\begin{enumerate}
+    \item[d]. \textbf{Trending analysis yearly}\\
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{img/yearly_trending.png}
+    \caption{Trending analysis of yearly fo energy consumption}
+    \label{fig:yearly}
+\end{figure}
+
+In Figure ~\ref{fig:yearly}: Yearly Trend Analysis of Energy Consumption
+This figure illustrates the macro-level energy consumption pattern from June 2024 through January 2025 using a 5-day rolling average transformation. The analysis employs a refined line chart visualization with temporal aggregation at daily resolution, where consumption values are summed across all phases (A, B, and C) before applying the moving average. The rolling window computation requires a minimum of 5 consecutive days of data ($\text{min\_periods}=5$) to ensure statistical reliability while effectively smoothing short-term volatility.
+
+The visualization reveals seasonal consumption patterns through its distinctive blue trajectory ($\alpha=0.8$), with horizontal gridlines (linestyle='--') providing reference points for quantitative analysis. Key features include the 45\textdegree\ rotated date labels for optimal readability and the emphasized line weight (width=2pt) for trend clarity. The 5-day smoothing window was specifically chosen to balance noise reduction with sensitivity to weekly consumption patterns, making it particularly effective for identifying monthly consumption shifts and year-end transitional behavior. This macroscopic view serves as critical infrastructure for detecting systemic consumption changes and evaluating long-term energy policy impacts.
+% \subsubsection*{Shift and Weekday Consumption Patterns}
+
+% This analysis combines complementary temporal perspectives to reveal operational energy signatures across daily shifts and weekly cycles. The dual visualization approach provides both granular hourly resolution and macroscopic weekly trends.
+
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=1\linewidth]{img/hourly_energy_pattern.png}
+%     \caption{Hourly consumption profile with $\pm1\sigma$ variance (clipped at zero)}
+%     \label{fig:hourly}
+% \end{figure}
+% In Figure in \ref{fig:hourly}.Its displays the hourly energy consumption pattern using a smoothed line chart with variance bounds. The plot reveals key operational phases: a steep morning ramp-up (06:00-08:00), stable daytime plateau, and evening decline. Technical implementation includes hourly data aggregation, σ-clipping at zero, and optimized visual parameters (α=0.25 transparency, 2-hour ticks).
+
+% \begin{table}[h]
+% \centering
+% \caption{Hourly Energy Consumption Patterns}
+% \label{tab:hourly_patterns}
+% \begin{tabular}{|l|c|c|p{6cm}|}
+% \hline
+% \textbf{Hour Block} & \textbf{Mean (kWh)} & \textbf{Spread ($\pm\sigma$)} & \textbf{Operational Interpretation} \\
+% \hline
+% 00--06 & 15.2 (Low) & $\pm$2.1 (Narrow) & Base-load consumption from essential systems only \\
+% \hline
+% 08--12 & 68.7 (Peak) & $\pm$9.5 (Moderate) & Primary production shift with stable demand \\
+% \hline
+% 12--13 & 42.1 (Dip) & $\pm$3.8 (Small) & Scheduled lunch break load reduction \\
+% \hline
+% 13--18 & 63.4 (Plateau) & $\pm$8.9 (Moderate) & Full afternoon production resumption \\
+% \hline
+% 18--23 & 29.8 (Declining) & $\pm$4.2 (Narrowing) & Gradual equipment shutdown sequence \\
+% \hline
+% \end{tabular}
+% \end{table}
+
+% \subsection*{Insights}
+% \begin{enumerate}
+%     \item \textbf{Two clear operating windows:} Morning (08:00–12:00) and afternoon (13:00–18:00) carry the bulk of energy demand.
+    
+%     \item \textbf{Exceptional volatility at 08:00–10:00 and 15:00–17:00:} Standard deviation ($\sigma$) is notably high during these intervals.
+    
+%     \item \textbf{Investigate root causes of swings:} Potential contributors include high-inrush motors, scheduled testing routines, or reverse-power events. A deeper dive into device-level data is recommended.
+    
+%     \item \textbf{Predictable dips at 12:00 and post-18:00:} These time slots present an opportunity to shift discretionary or non-critical loads to lower-tariff periods, enhancing cost efficiency.
+    
+%     \item \textbf{Minimal baseload overnight:} Confirms the effectiveness of off-shift energy-saving measures, indicating strong adherence to operational shutdown protocols.
+% \end{enumerate}
+
+ 
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=1\linewidth]{img/weekday_energy_pattern.png}
+%     \caption{ Weekly patterns via hour$\times$weekday heatmap}
+%     \label{fig:weekday}
+% \end{figure}
+
+% In Figure \ref{fig:weekday} presents a weekday-hour heatmap showing weekly consumption cycles. Chronological sorting and color gradients highlight workday consistency (08:00-17:00 stripes), weekend variations (22\% Saturday night increase), and universal maintenance windows (04:00-05:00 troughs). The visualization uses YlOrRd colormap with subtle gridlines for clarity.
+
+% \subsubsection*{Energy Use Patterns and Operational Insights}
+
+% \begin{description}
+%   \item[\textbf{Night-time (00:00--06:00)}] 
+%   \textit{Observation:} Plant baseload is negligible (pale cells).\newline
+%   \textit{Action:} Good energy discipline while idle; no “phantom” loads overnight.
+
+%   \item[\textbf{Sharp ramp-up at 08 h; plateau 09--17 h (Weekdays)}] 
+%   \textit{Observation:} Strong red band from 09 h onward.\newline
+%   \textit{Action:} Day starts around 08--09 h; consider staggered startup to reduce peak charges.
+
+%   \item[\textbf{Mid-morning spikes differ by day}] 
+%   \textit{Observation:} \newline
+%   $\bullet$ Tue \& Fri $\sim$75 kWh at 09--10 h \newline
+%   $\bullet$ Thu big spike at 08 h \newline
+%   \textit{Action:} Large batches or testing; explore rescheduling or splitting loads.
+
+%   \item[\textbf{Lunch dip at 12 h}] 
+%   \textit{Observation:} Lighter orange/yellow.\newline
+%   \textit{Action:} Some machines idle; opportunity to defer tasks to this low-load period.
+
+%   \item[\textbf{Taper 18 h $\rightarrow$ 22 h}] 
+%   \textit{Observation:} Gradual fade from orange to yellow.\newline
+%   \textit{Action:} Controlled shutdown of machines at shift end.
+
+%   \item[\textbf{Saturday \& Sunday loads}] 
+%   \textit{Observation:} Saturday $\sim$60\%, Sunday $\sim$10\% of weekday load.\newline
+%   \textit{Action:} Limited weekend operations; ensure tariffs align or verify necessity.
+% \end{description}
+\subsubsection*{Visualizeation Demo in Chatbot}
+\label{sec:demovisual}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{img/demototalenergypercentage.png}
+    \caption{ Sample bot response to show total energy consumption over differenct time frame}
+    \label{fig:demototalenergypercentage}
+\end{figure}
+\begin{figure}[H]
+    \centering
+\includegraphics[width=0.9\linewidth]{img/demotrendingsingleday.png}
+    \caption{ Sample bot response to show trending in specific single day }
+    \label{fig:trendigsingleday}
+\end{figure}
+\begin{figure}[H]
+    \centering
+\includegraphics[width=0.9\linewidth]{img/demotrendingweekly.png}
+    \caption{ Sample bot response to show trending in weekly }
+    \label{fig:demotrendigweekly}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+\includegraphics[width=0.9\linewidth]{img/demotrendingmonthly.png}
+    \caption{ Sample bot response to show trending in monthly}
+    \label{fig:demotrendingmonthly}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+\includegraphics[width=0.9\linewidth]{img/demotredingyearly.png}
+    \caption{ Sample bot response to show trending in yearly}
+    \label{fig:demotrendiyearly}
+\end{figure}
+
+\bigskip
+\subsection*{Summary}
+The energy data visualization provided critical insights into the factory’s consumption patterns and operational dynamics. Hourly analysis revealed three distinct phases: a rapid ramp-up in the early morning, a stable production plateau throughout the day, and a predictable evening decline. Weekly heatmaps exposed consistent weekday shift schedules, unexpected elevated energy use on Saturday nights, and universal low-demand periods likely related to maintenance. These multi-scale visualizations facilitate actionable decisions such as staggering shift start times, verifying weekend activities, and identifying load-shifting opportunities, all of which can contribute to improved energy efficiency and cost reduction.
+
+\section{ Forecasting Model Performance and Evaluation}
+In this section, we evaluate and compare the performance of different forecasting models used to predict energy consumption, including ARIMA, LSTM. The models were assessed based on key evaluation metrics, including Root Mean Squared Error (RMSE), Mean Absolute Error (MAE), and Forecasting Bias. This section presents the performance of each model and compares their accuracy and practical application for energy forecasting.
+
+\subsection{Model Comparison}
+The following table presents a summary of the evaluation metrics for each of the forecasting models considered in this study:
+\begin{table}[h]
+\centering
+\caption{Comparing Models Performance Metrics}
+\label{tab:allmodel_metric}
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Algorithm} & \textbf{MAE} & \textbf{RMSE} & \textbf{Forecast Bias} & \textbf{Time Elapsed (s)} \\
+\hline
+ARIMA & 116.62 & 163.35 & 36.53 & 	10.52 \\
+LSTM & 93.21 & 121.14 & 10.03 & 150.24 \\
+% Naive & 102.72 & 142.35 & 0.011 & 0.12 \\
+% Seasonal Naive & 182.53 & 220.45 & 0.0581 & 0.14 \\
+% Lasso Regression & 116.89 & 148.58 & -0.9781 & 0.15  \\
+% Decision Tree & 179.86 & 225.62 & -1.4995 & 0.18 \\
+% Random Forest & 129.29 & 178.52 & -1.2053 & 0.20 \\
+% XGB Random Forest & 147.81 & 199.11 & -1.4277 & 0.25  \\
+% LightGBM & 116.75 & 165.36 & -1.0279 & 0.18\\
+\hline
+\end{tabular}
+\end{table}
+
+\subsubsection*{Deep learning and Statistical Model Visualization}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{img/arima_evaluation.png}
+    \caption{ ARIMA Forecasting Testing Performance}
+    \label{fig:arima_forcasting}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    
+    \includegraphics[width=1\linewidth]{img/lstm_univariable_evaluation.png}
+    \caption{LSTM Forecasting Testing Performance}
+    \label{fig:lstm_forcasting}
+\end{figure}
+
+% \subsubsection*{Machine Learning Model Visualization}
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=1\linewidth]{img/Naive_evaluation.png}
+%     \caption{ Naive Forecasting Testing Performance}
+%     \label{fig:Naive_forcasting}
+% \end{figure}
+
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=1\linewidth]{img/seasonal_naive_evaluation.png}
+%     \caption{ Seasonal Naive Forecasting Testing Performance}
+%     \label{fig:Seasonal_naive_forcasting}
+% \end{figure}
+
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=1\linewidth]{img/lasso_regresion_evaluation.png}
+%     \caption{ Lasso Regression Forecasting Testing Performance}
+%     \label{fig:lasso_regression_forcasting}
+% \end{figure}
+
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=1\linewidth]{img/Dession_tree_evaluation.png}
+%     \caption{ Decission Tree Forecasting Testing Performance}
+%     \label{fig:decission_tree_forcasting}
+% \end{figure}
+
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=1\linewidth]{img/Random_Forest_evaluation.png}
+%     \caption{ Random Forest Forecasting Testing Performance}
+%     \label{fig:random_forest_forcasting}
+% \end{figure}
+
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=1\linewidth]{img/XGB_Random_forest_evaluation.png}
+%     \caption{ XGB Random Forest Forecasting Testing Performance}
+%     \label{fig:xgb_forcasting}
+% \end{figure}
+
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=1\linewidth]{img/LightGBM_evaluation.png}
+%     \caption{ LightGBM Forecasting Testing Performance}
+%     \label{fig:lightgbm_forcasting}
+% \end{figure}
+
+
+\subsection{Evaluation Metrics}
+The evaluation of the forecasting models was performed based on the following metrics:
+
+\begin{itemize}
+    \item \textbf{Mean Absolute Error (MAE)}: The MAE measures the average magnitude of the errors in a set of predictions, without considering their direction. It is the average of the absolute differences between predicted and actual values, and a lower MAE indicates better predictive accuracy.
+    \item \textbf{Root Mean Squared Error (RMSE)}: RMSE is the square root of MSE and provides an error metric that is interpretable in the same unit as the data. It gives higher weight to large errors, making it useful for evaluating models that need to avoid large deviations.
+    \item \textbf{Forecast Bias}: This metric evaluates whether the model systematically overestimates or underestimates future values. A positive bias indicates overestimation, while a negative bias indicates underestimation.
+    \item \textbf{Forecast Bias}: The time taken for the model to train and generate forecasts is another important factor. In real-world applications, faster models are more desirable as they allow for real-time or near-real-time predictions.
+\end{itemize}
+\subsection{Analysis of Results}
+Based on the evaluation metrics, the following insights were drawn:
+\begin{itemize}
+    \item \textbf{ARIMA} exhibited a relatively high Forecast Bias (36.53), indicating a slight overestimation of energy consumption. However, it had a reasonable MAE and RMSE (116.62 and 163.35, respectively), which suggests that ARIMA is a solid baseline for forecasting energy consumption.
+    \item \textbf{LSTM} outperformed other models in terms of MAE (93.21) and RMSE (121.14). This model demonstrated the best accuracy overall, particularly in handling complex patterns and trends in energy consumption data. However, it had a significantly longer training time (150.24 seconds) compared to other models, which is an important consideration for real-time applications.
+    % \item \textbf{Naive and Seasonal Naive} models, while quick in terms of time elapsed, performed poorly with higher MAE and RMSE values, particularly the Seasonal Naive model, which showed a large discrepancy in error metrics. These models are typically less effective for time series data with high seasonality or complex patterns.
+    % \item \textbf{Machine Learning Models (Lasso Regression, Decision Tree, Random Forest, XGB Random Forest, LightGBM} demonstrated varying degrees of accuracy. \textbf{Random Forest and LightGBM} performed reasonably well with lower MAE values (129.29 and 116.75, respectively) but struggled with higher RMSE values compared to LSTM. These models tend to perform better with structured, less volatile data.
+\end{itemize}
+\subsection{Model Selection and Demo in Chatbot}
+
+Based on the evaluation results, LSTM stands out as the best-performing model for energy consumption forecasting, In Figure \ref{fig:demoforcastiing}. Despite its longer training time, its ability to capture complex non-linear patterns and produce more accurate forecasts in terms of MAE and RMSE makes it the most suitable choice for this use case.
+
+However, ARIMA could be considered as a backup or baseline model due to its faster computation time, although it sacrifices some accuracy, particularly for complex or highly variable energy consumption patterns.
+\begin{figure}[H]
+    \centering
+\includegraphics[width=0.75\linewidth]{img/demofocasting1.png}\\
+\includegraphics[width=0.75\linewidth]{img/demofocasting2.png}
+    \caption{ Sample bot response to show forcasting results}
+    \label{fig:demoforcastiing}
+\end{figure}
+Together, the monitoring and forecasting services transform raw meter
+streams into actionable intelligence, delivered conversationally and
+backed by the rigorous analytics framework documented earlier in this
+thesis.
+\subsection{Visualizing Forecast Performance}
+To further assess the performance of the models, visualization of the predicted vs. actual energy consumption was conducted. Figures~\ref{fig:arima_forcasting} and \ref{fig:lstm_forcasting} illustrate the forecasting performance of ARIMA, LSTM. These plots highlight the deviations between actual and predicted values, providing a clearer picture of model accuracy and areas for improvement. In Figure \ref{fig:demoforcastiing}.
+\subsection*{Summary}
+The forecasting models demonstrated varying performance, with LSTM showing the highest accuracy and potential for deployment in energy consumption forecasting. These results underscore the importance of selecting appropriate models based on the desired balance of computational efficiency and forecast accuracy. Future work will focus on further optimizing these models, reducing computational overhead, and improving real-time forecasting capabilities.
+\section{Evaluation of the Chatbot Model}
+
+\subsection{NLU Evaluation}
+The NLU component was tested using a dataset containing 70 examples.
+
+\subsubsection*{Intent Evaluation}
+The model achieved an overall intent classification accuracy of 97.14\%. 
+% However, two specific intents showed lower performance:
+% \begin{itemize}
+%     \item \texttt{query\_energy\_meter\_trending\_for\_two\_day\_ago}: Recall 50\% 
+    
+%     (confused with \texttt{query\_energy\_day\_before\_yesterday})
+%     \item \texttt{query\_energy\_meter\_trending\_for\_last\_year}: Recall 50\% 
+    
+%     (confused with \texttt{query\_energy\_meter\_trending\_for\_recent\_year})
+% \end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{Chapter/results/intent_histogram.png}
+    \caption{Intent Prediction Confidence Distribution}
+    \label{fig:intent_histogram}
+\end{figure}
+
+Figure \ref{fig:intent_histogram} shows the confidence distribution of intent predictions, with errors occurring primarily in the mid-confidence range (0.4-0.6).
+
+\subsubsection*{Entity Recognition Evaluation}
+The entity recognition showed 100\% accuracy for \texttt{energy\_last\_week} but had errors in \texttt{language} extraction:
+\begin{itemize}
+    \item Two instances of "EN" were not detected as \texttt{language} entities
+    \item Example: "EN is fine" and "I prefer EN" had undetected entities
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{Chapter/results/DIETClassifier_confusion_matrix.png}
+    \caption{Entity Recognition Confusion Matrix}
+    \label{fig:entity_conf_matrix}
+\end{figure}
+
+\subsection{Core Evaluation}
+The Core component was tested using 19 conversational stories.
+
+% \subsubsection*{Story-Level Evaluation}
+% The chatbot correctly predicted 13 out of 19 test stories (68.4\% accuracy). The failed stories revealed two main error patterns:
+% \begin{itemize}
+%     \item \texttt{action\_energy\_today\_compare\_meter} was incorrectly predicted as \texttt{action\_listen}
+%     \item \texttt{action\_analysis\_meter} was incorrectly predicted as \texttt{action\_listen}
+% \end{itemize}
+
+\subsubsection*{Action-Level Evaluation}
+The model achieved 98.15\% action prediction accuracy. However, two actions had critical failures:
+\begin{itemize}
+    \item \texttt{action\_analysis\_meter}: 0\% precision and recall (4 support)
+    \item \texttt{action\_energy\_today\_compare\_meter}: 0\% precision and recall (2 support)
+\end{itemize}
+
+\subsection{Performance Issues and Errors}
+The primary issues identified were:
+\begin{enumerate}
+    \item \textbf{Form Handling}: The form actions 
+    \texttt{action\_energy\_today\_compare\_meter} and
+    
+    \texttt{action\_analysis\_meter} were not correctly triggered after form activation
+    \item \textbf{Temporal Intent Confusion}: Similar time-related intents were occasionally confused (e.g., "two days ago" vs "day before yesterday")
+    \item \textbf{Entity Extraction}: Short language codes ("EN") were missed in some contexts
+\end{enumerate}
+
+\subsection*{Summary}
+The chatbot demonstrated strong performance in action prediction (98.15\%) and overall intent classification (97.14\%). Key areas for improvement include:
+\begin{itemize}
+    \item Correcting form action handling in dialogue management
+    \item Disambiguating similar temporal expressions
+    \item Improving detection of short entity mentions
+    \item Addressing the two actions with complete prediction failures
+\end{itemize}
+
+In Appendices \ref{ap:rasa_evaluation}, the evaluation results include:
+\begin{itemize}
+    \item \texttt{intent\_histogram.png}
+    \item \texttt{DIETClassifier\_confusion\_matrix.png}
+    \item \texttt{intent\_report.json}
+    \item \texttt{DIETClassifier\_report.json}
+    \item \texttt{story\_report.json}
+    \item \texttt{failed\_test\_stories.yml}
+\end{itemize}
+
+
+\section{Multilingual Support}
+Multilingual queries, especially in Khmer and Chinese, were processed using a translation layer with Google Translate API. As seen in the \ref{sec:language}, some translation issues occurred, particularly with Khmer, due to translation inaccuracies.
+However, the system was able to manage multilingual interactions by translating user queries to English and then translating the chatbot responses back into the requested language, as shown in \ref{fig:multilangual}  which highlight flow of processing
+\subsubsection*{Khmer and Chinese Language Demo in Chatbot }
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.65\linewidth]{img/demokhmerlanginweb.png}
+    \includegraphics[width=0.65\linewidth]{img/demochineselang.jpg}
+    \caption{ Languages Demo in Chat bot}
+    \label{fig:khmer-chinesedemo}
+\end{figure}
+
+\section{Dicussion}
+\subsection{Meeting Research Objectives}
+
+The chatbot has successfully met the research objectives of providing energy consumption monitoring, forecasting, and visualization features. Evaluation reports such as \texttt{intent\_report.json} and \texttt{DIETClassifier\_report.json} show that the NLU and dialogue management models work effectively, delivering insights on energy consumption with high accuracy for each intent which we focus on in this case.
+
+\subsection{Advantages and Limitations of Methodologies}
+
+The forecasting methodologies employed in this study demonstrate varied strengths and weaknesses in modeling energy consumption patterns.
+
+The LSTM model consistently outperformed other approaches in terms of error metrics, showcasing its ability to capture long-range dependencies and nonlinear patterns inherent in energy consumption data. Its deep learning architecture is well-suited for complex time series with irregular trends, abrupt changes, and noise. However, LSTM models require extensive computational resources and are less interpretable compared to traditional statistical models.
+
+On the other hand, the ARIMA model—while simple and interpretable—underperformed in comparison. It exhibited higher error and a significant positive forecast bias. This limitation may stem from the inherent seasonality present in the energy data, which ARIMA is not designed to capture. Although differencing and model tuning were applied, the ARIMA model assumes stationarity and linearity and thus may be insufficient for data with strong periodic fluctuations. A Seasonal ARIMA (SARIMA or SARIMAX) model, which extends ARIMA by incorporating seasonal terms, would be more appropriate for handling such seasonality. Future work should explore SARIMA$(p,d,q)(P,D,Q,s)$ modeling to better capture cyclical behavior in the data.
+
+In terms of multilingual support, while not directly related to the forecasting task, limitations were noted during chatbot development. In particular, translation errors for Khmer were observed in the \texttt{intent\_errors.json} output. This reflects a broader challenge in supporting low-resource languages. Improvements could involve training custom translation models or integrating domain-specific lexicons to improve intent classification across multiple languages.
+
+In summary, LSTM demonstrated strong performance in capturing complex consumption dynamics, while ARIMA's limitations emphasize the importance of accounting for seasonal components. Model selection should consider both data characteristics and computational constraints.
+
+
+\subsection{Evaluating Chatbot}
+The chatbot enhances operational efficiency by offering real-time insights into energy consumption trends and forecasts. As demonstrated in the \texttt{DIETClassifier\_report.json}, \texttt{intent\_report.json}, and forecasting evaluation metrics, the system provides valuable decision-making support by helping users understand consumption patterns and optimize energy use.
+\subsubsection*{Next Steps and Improvements}
+
+\begin{itemize}
+    \item \textbf{Enhancing Training Data}: To improve accuracy, more diverse and representative training data should be collected, especially for edge cases that cause the model to fail.
+    \item \textbf{Fine-Tuning Entity Recognition}: Although the \textbf{entity extractor} performed well, there may be cases where more complex entities could be extracted with higher accuracy. Further fine-tuning can be done here.
+    \item \textbf{Rule-based Policies}: Implementing more rule-based policies in combination with machine learning-based policies could potentially improve the model’s ability to handle specific user requests more accurately.
+\end{itemize}
+
+\subsection*{Summary}
+
+The testing and evaluation of the Rasa-based chatbot show that it successfully meets its objectives of providing energy consumption monitoring, forecasting, and visualization. Evaluation results from \texttt{intent\_report.json}, \texttt{intent\_errors.json}, and model confusion matrices in Appendixs7, confirm high accuracy in intent recognition and forecasting. The system’s integration with LSTM-based energy forecasting and visualization further strengthens its role in enhancing energy management within the factory. Challenges in multilingual support, particularly with Khmer, have been identified and will be addressed in future work.
+
+

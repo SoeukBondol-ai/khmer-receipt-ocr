@@ -31,7 +31,7 @@ print("\n" + "=" * 75)
 print("=== 2. YOLOv11 + KIRI-OCR CROPPED REGIONS ===")
 print("=" * 75)
 
-yolo_model = YOLO("model/E_Invoice_YOLO_Model_V3.pt")
+yolo_model = YOLO("model/best_v4.pt")
 
 for img_path in test_images:
     fname = os.path.basename(img_path)

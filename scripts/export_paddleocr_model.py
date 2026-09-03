@@ -1,10 +1,3 @@
-"""Export a trained PaddleOCR checkpoint (.pdparams) to inference format.
-
-Usage:
-    python scripts/export_paddleocr_model.py
-    python scripts/export_paddleocr_model.py --checkpoint model/paddleocr/checkpoints/best_accuracy --out model/paddleocr/inference
-"""
-
 from __future__ import annotations
 
 import argparse

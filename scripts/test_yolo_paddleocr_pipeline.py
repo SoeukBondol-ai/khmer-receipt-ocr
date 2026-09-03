@@ -70,7 +70,7 @@ def ocr_crop(crop_bgr: np.ndarray) -> str:
 
 
 # 2. Load YOLO Model
-YOLO_MODEL_PATH = "model/E_Invoice_YOLO_Model_V3.pt"
+YOLO_MODEL_PATH = "model/best_v4.pt"
 if not os.path.exists(YOLO_MODEL_PATH):
     YOLO_MODEL_PATH = "model/best.pt"
 

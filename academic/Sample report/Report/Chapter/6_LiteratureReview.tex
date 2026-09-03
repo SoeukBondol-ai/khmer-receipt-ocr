@@ -1,0 +1,52 @@
+\chapter{LITERATURE REVIEW}
+\englishfont
+\setstretch{1.5}  % Set 1.5 line spacing
+\section{Overview of Literature Review}
+% The purpose of this chapter is to review existing literature related to chatbots in energy management and car booking systems. This review aims to identify current advancements, challenges, and research gaps in these domains.
+
+Artificial Intelligence (AI) and Machine Learning (ML) have become essential tools in optimizing energy management and forecasting in industrial environments. The integration of conversational agents or chatbots has shown promise in automating energy monitoring tasks, delivering real-time insights, and enhancing user engagement. Multilingual support in chatbots further broadens accessibility, especially in diverse industrial workforces such as those involving Khmer, Chinese, and English speakers. This chapter reviews the relevant literature on chatbot technologies, energy consumption prediction models, and multilingual machine translation methods that inform the development of an AI-powered energy management chatbot for Yorkmars Cambodia Garment MFG Co., Ltd.
+
+\section{Related Works}
+
+\subsection{ Chatbots for Data Query and Energy Management}
+Chatbots have evolved from simple query-response systems to sophisticated AI-powered conversational agents capable of understanding complex user intents and providing dynamic responses. Frameworks such as Rasa enable the development of domain-specific chatbots with components like natural language processing (NLP), intent classification, and entity recognition.
+
+Research on chatbot applications in energy systems is emerging.\cite{Onile2023} explored integrating digital twins and demand-side recommender chatbots to optimize smart grid energy efficiency, emphasizing conversational agents' role in bridging the ‘knowledge-action gap’ among consumers by engaging them in personalized energy-saving dialogues
+. Similarly, chatbot frameworks have been effectively utilized for managing and querying databases in complex environments \cite{9376833}, demonstrating their capability in handling natural language queries and facilitating user-friendly data access
+.
+
+Despite advances, most existing chatbots for energy management focus on single languages or specific asset use cases. There is a gap in creating chatbots that simultaneously support multilingual interaction, real-time data processing, and predictive energy forecasting within industrial settings.
+
+\subsection{Deep Learning Models for Energy Consumption Prediction}
+
+Deep learning techniques, particularly Long Short-Term Memory (LSTM) networks, have gained prominence for their superior performance in sequence modeling and energy forecasting tasks. Studies indicate that LSTM and hybrid CNN-LSTM models improve forecasting accuracy by capturing complex temporal and nonlinear relationships in energy usage data. Furthermore, emerging generative AI models like ChatGPT are being fine-tuned for forecasting applications that involve integrating numerical and natural language data, offering improved pattern recognition capabilities under varying meteorological conditions \cite{10804289}.
+
+
+These advancements support the use of LSTM models within chatbots to provide accurate and timely energy consumption forecasts.
+
+\subsection{Multilingual Machine Translation for Chatbots}
+Supporting multiple languages in chatbot interactions is vital for diverse work environments. Khmer language processing presents unique challenges due to its complex script, lack of word delimiters, and scarce linguistic resources. Statistical Machine Translation (SMT), particularly phrase-based models enhanced with Part-of-Speech (POS) tagging, has been effective in English-to-Khmer translation, improving translation accuracy by better capturing grammatical context \cite{translatekhen}
+.
+
+The use of Conditional Random Fields (CRF) for POS tagging addresses ambiguities in Khmer word segmentation, a crucial preprocessing step for SMT. Such approaches enable the development of robust multilingual chatbots that can accurately interpret and translate user queries in Khmer, complementing English and Chinese inputs.
+
+Integrating SMT into chatbot systems thus facilitates seamless multilingual communication, enhancing user accessibility and engagement.
+
+\subsection{ Industrial Energy Efficiency and Management Context}
+Energy audits and management in industrial settings remain essential for reducing operational costs and environmental impact. Studies conducted on factories, such as the Jordan confectionery factory, demonstrate that targeted interventions like upgrading to energy-efficient lighting, inverter air conditioning, and optimizing production equipment can achieve substantial energy savings (e.g., 30,000 kWh/year) \cite{8882688}
+.
+
+Similarly, energy consumption analysis in suburban residential areas shows that consumer awareness and behavior significantly affect energy use, reinforcing the need for intelligent systems that provide actionable feedback to users to encourage efficient energy consumption \cite{article2}
+.
+
+AI-powered chatbots integrated with energy forecasting models can complement traditional audits by providing continuous, real-time monitoring, automating administrative tasks, and engaging users in energy-saving behaviors through interactive dialogue.
+
+
+% \subsection{Chatbots in Car Booking Systems}
+
+\section*{Summary}
+The reviewed literature highlights the growing role of AI-powered chatbots in energy management, the superiority of LSTM-based deep learning models for energy forecasting, and the critical role of effective multilingual translation systems in enhancing chatbot accessibility. Industrial case studies underline the practical benefits of efficient energy management strategies.
+
+However, a research gap exists in the development of an integrated, multilingual AI chatbot system capable of real-time energy consumption monitoring, forecasting, and user-friendly interaction tailored for an industrial garment factory context.
+
+This research addresses this gap by developing a Rasa-based AI chatbot incorporating LSTM forecasting models and multilingual support (Khmer, Chinese, English) to optimize energy management at Yorkmars Cambodia Garment MFG Co., Ltd.

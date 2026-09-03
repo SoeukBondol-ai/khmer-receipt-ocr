@@ -1,21 +1,8 @@
-"""Money parsing + receipt integrity validation.
-
-Thermal-receipt OCR output is noisy and uses several conventions at once:
-
-* currency prefixes/suffixes — ``KHR``, ``Riel``, ``៛``, ``$``, ``USD``, ``Rp``
-* thousands separators — comma (``4,500``) *or* Khmer period (``96.000``)
-* decimal separators — period (``1.95``) *or* dash on some printers (``7,995-22``)
-
-``parse_amount`` normalizes all of these to ``(amount: float, currency: str)``;
-``validate_totals`` then cross-checks ``Σ(qty × price)`` against the detected
-``TotalValue`` so the API can say *"this receipt adds up"* instead of trusting
-raw OCR blindly.
-"""
-
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from app.services.khmer_normalizer import khmer_digits_to_arabic
 
 #: Accepted currency labels → ISO-ish code. Lowercase ``riel``/``KHR``/``៛``
 #: all map to KHR; dollar variants map to USD.
@@ -110,12 +97,13 @@ def _normalize_decimal(text: str) -> float | None:
 def parse_amount(raw: str | None) -> ParsedAmount | None:
     """Parse an OCR'd money value into a normalized amount + currency.
 
-    Returns ``None`` when the text is not a recognizable amount (e.g. a unit
-    like ``1 ចានគូច``, an empty string, or pure OCR junk).
+    Handles Arabic digits ('4,500', '1.95') and Khmer digits ('៤,៥០០ ៛', '១.៩៥ $').
+    Returns ``None`` when the text is not a recognizable amount.
     """
     if not raw or not raw.strip():
         return None
-    text, currency = _extract_currency(raw.strip())
+    raw_clean = khmer_digits_to_arabic(raw.strip())
+    text, currency = _extract_currency(raw_clean)
     if not text:
         return None
     amount = _normalize_decimal(text)
@@ -125,7 +113,7 @@ def parse_amount(raw: str | None) -> ParsedAmount | None:
 
 
 def looks_like_amount(text: str) -> bool:
-    """True when text is a money amount (e.g. '4,000', 'KHR 96.000', '1.95').
+    """True when text is a money amount (e.g. '4,000', 'KHR 96.000', '1.95', '៤,០០០ ៛').
 
     Rejects values with non-currency letters such as '1 ចានគូច' (a unit, not
     a price).
@@ -134,13 +122,16 @@ def looks_like_amount(text: str) -> bool:
 
 
 def parse_quantity(raw: str | None) -> float | None:
-    """Parse an OCR'd quantity (``2``, ``1.5``, ``3,5``) → float, else None."""
+    """Parse an OCR'd quantity (e.g. '2', '1.5', '៣', '.. 2', '. 1.') -> float, else None."""
     if not raw or not raw.strip():
         return None
-    text = raw.strip().replace(",", ".")
-    if re.fullmatch(r"\d+(?:\.\d+)?", text):
+    converted = khmer_digits_to_arabic(raw.strip())
+    text = converted.replace(",", ".")
+    # Clean leading/trailing punctuation (dots, dashes, colons, whitespace)
+    cleaned = re.sub(r"^[\.\-_~:\s]+|[\.\-_~:\s]+$", "", text)
+    if re.fullmatch(r"\d+(?:\.\d+)?", cleaned):
         try:
-            return float(text)
+            return float(cleaned)
         except ValueError:
             return None
     return None
@@ -167,6 +158,10 @@ def validate_totals(
         return None, line_sum, ["total_value is missing or unparseable"]
     if not computed:
         return None, line_sum, ["no line items with a computable qty × price total"]
+    if len(computed) != len(line_totals):
+        return None, line_sum, [
+            "line items are incomplete; discrepancy was not calculated"
+        ]
     if line_sum is None:
         return None, None, ["line item sum is uncomputable"]
 

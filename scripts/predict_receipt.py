@@ -16,7 +16,7 @@ def main() -> int:
     parser.add_argument(
         "--model",
         type=Path,
-        default=Path("model/E_Invoice_YOLO_Model_V3.pt"),
+        default=Path("model/best_v4.pt"),
         help="Path to the trained YOLO weights (default: %(default)s).",
     )
     parser.add_argument(

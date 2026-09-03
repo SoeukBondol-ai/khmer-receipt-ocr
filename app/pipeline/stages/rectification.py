@@ -1,4 +1,4 @@
-"""Image Rectification and Preprocessing Pipeline Stage."""
+
 
 from __future__ import annotations
 
@@ -11,11 +11,7 @@ from app.services.preprocess import preprocess as preprocess_image
 
 
 def _load_image_rgb(path: Path) -> Image.Image:
-    """Load an image from disk and return a guaranteed RGB 8-bit PIL Image.
-
-    Handles EXIF orientation for phone-camera JPEGs, converts palette / RGBA /
-    16-bit modes, and composites transparency onto a white background.
-    """
+   
     im = Image.open(path)
     im = ImageOps.exif_transpose(im)
 

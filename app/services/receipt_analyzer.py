@@ -1,13 +1,11 @@
-"""Unified receipt analyzer using DocumentPipelineOrchestrator: YOLO detection → crop OCR → spatial table → structured fields.
-
-Orchestrates the pipeline via modular stages while maintaining backward compatibility with API routes and tests.
-"""
-
 from __future__ import annotations
 
+import base64
+import io
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 
 from app.pipeline.base import PipelineContext
 from app.pipeline.orchestrator import DocumentPipelineOrchestrator
@@ -148,16 +146,30 @@ class ReceiptAnalyzer:
                 context.detections,
                 context.totals,
                 receipt_id or "",
-                ocr_available=self.ocr_available(),
+                ocr_available=context.ocr_available,
             )
 
         response = context.build_response()
+        if context.processed_image is not None:
+            response.processed_image_data_url = self._processed_preview_data_url(
+                context.processed_image
+            )
         annotated = (
             context.annotated_image
             if context.annotated_image is not None
             else np.zeros((100, 100, 3), dtype=np.uint8)
         )
         return response, annotated
+
+    @staticmethod
+    def _processed_preview_data_url(image: Image.Image, max_edge: int = 1600) -> str:
+        """Encode a bounded JPEG preview of the image used for detection."""
+        preview = image.convert("RGB").copy()
+        preview.thumbnail((max_edge, max_edge))
+        buffer = io.BytesIO()
+        preview.save(buffer, format="JPEG", quality=82, optimize=True)
+        encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
+        return f"data:image/jpeg;base64,{encoded}"
 
     # -- Helper delegates kept for backward compatibility with existing tests --
     def _build_line_items(

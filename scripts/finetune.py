@@ -1,25 +1,3 @@
-"""Fine-tune the receipt detector on reviewed training data (V3 → V4).
-
-Continues training from the existing weights — *transfer learning* — so the
-model keeps what it already knows about the 7 classes and learns the new
-labeled examples. Run this after:
-
-    1. the collector saved flagged receipts   (automatic, via the API)
-    2. you reviewed them                      (scripts/review_labels.py)
-    3. you exported the dataset               (scripts/export_training_data.py)
-
-The best weights are copied to ``model/E_Invoice_YOLO_Model_V4.pt``; point
-``YOLO_MODEL_PATH`` at it to deploy, and the loop restarts.
-
-Note: this backend pins CPU-only PyTorch, so training is slower than on a
-GPU. Small datasets (a few dozen receipts) fine-tune fine in minutes.
-
-Usage:
-    python scripts/finetune.py
-    python scripts/finetune.py --data storage/training/dataset/receipts.yaml \\
-        --epochs 30 --imgsz 1280 --device cpu
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -37,7 +15,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--model",
         type=Path,
-        default=Path("model/E_Invoice_YOLO_Model_V3.pt"),
+        default=Path("model/best_v4.pt"),
         help="Weights to continue from (default: %(default)s).",
     )
     parser.add_argument(

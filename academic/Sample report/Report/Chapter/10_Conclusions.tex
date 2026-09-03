@@ -1,0 +1,44 @@
+\chapter{CONCLUSIONS}
+\englishfont
+\setstretch{1.5}  % Set 1.5 line spacing
+\section{Summary of Results Findings}
+This research developed a chatbot integrated with an energy forecasting system, aimed at enhancing operational efficiency in a manufacturing environment. The key findings of the study are as follows:
+\begin{itemize}
+    \item The chatbot successfully provided real-time energy monitoring, trend analysis, and forecasting through ARIMA, LSTM.
+    \item Energy consumption was visualized across multiple time frames, with hourly, daily, weekly, monthly, and yearly consumption trends analyzed. Energy B and Energy C consistently represented the highest portions of usage across all time frames, although the proportions varied.
+    \item The LSTM deep learning model outperformed traditional ARIMA and machine learning models in energy consumption forecasting, with the lowest RMSE, MAE, and bias values.
+    \item The chatbot integrated multilingual support through Google Translate API, addressing language barriers in Khmer, Chinese, and English. However, limitations in translation accuracy, especially for Khmer, were observed.
+    \item Evaluation of the chatbot’s performance revealed high accuracy in intent recognition and entity extraction, but challenges remained in handling ambiguous user inputs.
+\end{itemize}
+
+\section{Research Contributions}
+This study makes several contributions to both the field of energy management and the development of AI-powered chatbots in manufacturing environments:
+\begin{itemize}
+    \item The integration of an energy management chatbot with real-time forecasting and visualization tools provides a novel solution to monitor energy usage and optimize factory operations.
+    \item The use of LSTM-based forecasting for energy consumption prediction demonstrates the application of advanced machine learning techniques to improve operational efficiency.
+    \item The work contributes to chatbot development by exploring the challenges and solutions for multilingual support, particularly for under-resourced languages like Khmer.
+    \item This study also introduces a practical framework for integrating AI-driven insights into operational decision-making processes, potentially enhancing energy management practices in manufacturing industries.
+\end{itemize}
+
+\section{Limitations of the Study}
+Despite the success of the chatbot system, several limitations must be acknowledged:
+\begin{itemize}
+    \item \textbf{Multilingual Support:} The translation system, especially for Khmer and Chinese, faced challenges related to translation accuracy and formatting, which affected the quality of responses in that language. While Google Translate API was used, the reliability of the translations was not always perfect, leading to occasional miscommunication.
+    \item \textbf{Data Quality and Size:} The forecasting models, particularly ARIMA, struggled with the limited and noisy dataset. This issue impacted model accuracy, and improvements in data quality and dataset size could lead to better forecasting performance.
+    \item \textbf{Model Complexity and Resources:} While LSTM models provided superior forecasting accuracy, they require significant computational resources and longer training times. The project’s computational environment was limited, which could be a constraint for scaling.
+    \item \textbf{Integration with External Systems:} Real-time integration of the forecasting and visualization modules into existing systems was still in the experimental phase, and further refinement is needed for seamless deployment in production environments.
+\end{itemize}
+
+\section{Future Work}
+There are several avenues for future work to enhance the chatbot system and expand its capabilities:
+\begin{itemize}
+    \item \textbf{Improving Multilingual Support:} Future work should focus on developing a more robust translation system, possibly by exploring specialized translation models or integrating additional language resources, especially for Khmer.
+    \item \textbf{Data Expansion and Feature Engineering:} Expanding the dataset to include more diverse and higher-quality energy consumption data would improve the forecasting accuracy of both ARIMA and LSTM models. Additionally, incorporating multivariate inputs such as environmental factors could further enhance model predictions.
+    \item \textbf{Hybrid Modeling Approaches:} Combining ARIMA and LSTM models into a hybrid framework could potentially harness the strengths of both statistical and deep learning methods for better energy forecasting.
+    \item \textbf{Real-Time Forecasting and Automation:} Future work could focus on integrating the forecasting system into the production environment to allow for real-time monitoring and automated energy-saving suggestions based on predictive analysis.
+\end{itemize}
+
+\section{Final Remarks}
+This study has demonstrated the potential of AI-powered chatbots integrated with energy forecasting and visualization to improve operational efficiency in manufacturing environments. While challenges such as multilingual support and data limitations remain, the results indicate that such a system can significantly contribute to energy management. By addressing these limitations and expanding the system’s capabilities, future iterations of this project could play an essential role in optimizing energy usage and reducing operational costs in industries globally.
+
+The findings of this research provide valuable insights for both academic and industrial applications, highlighting the growing intersection of AI technologies with sustainability and operational optimization in the manufacturing sector.

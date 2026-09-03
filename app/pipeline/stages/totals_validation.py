@@ -1,5 +1,3 @@
-"""Totals Cross-Validation Pipeline Stage."""
-
 from __future__ import annotations
 
 from app.pipeline.base import PipelineContext, PipelineStage

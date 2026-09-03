@@ -1,17 +1,3 @@
-"""Export reviewed training data to YOLO (detect/OBB) or KH-FUNSD dataset formats.
-
-Reads the active-learning collector's ``manifest.jsonl`` (draft labels),
-applies any corrections from ``corrections.jsonl``, and produces:
-* YOLO Detect format (standard bounding boxes)
-* YOLO OBB format (oriented bounding boxes for rotated text)
-* KH-FUNSD benchmark format (hierarchical layout JSON)
-
-Usage:
-    python scripts/export_training_data.py
-    python scripts/export_training_data.py --format obb
-    python scripts/export_training_data.py --format funsd
-"""
-
 from __future__ import annotations
 
 import argparse
