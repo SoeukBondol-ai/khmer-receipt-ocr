@@ -2,7 +2,7 @@
 
 FastAPI backend for Khmer receipt & invoice analysis. One endpoint does
 everything: upload a receipt image → the trained YOLOv11 model detects the
-seven receipt fields → each detected region is OCR'd (NextSpell cloud, with a
+four receipt fields → each detected region is OCR'd (NextSpell cloud, with a
 Tesseract fallback) → a structured JSON result comes back.
 
 ## Quick start
@@ -47,6 +47,21 @@ The V4 detector focuses on four fields needed for item extraction
 | 1 | `Price` |
 | 2 | `Quantity` |
 | 3 | `TotalValue` |
+
+## Detection results
+
+| Model | Fields | Evaluated on | mAP@50 | mAP@50:95 |
+|-------|--------|--------------|--------|-----------|
+| YOLOv11-Nano, 4 classes (thesis benchmark) | `Item`, `Price`, `Quantity`, `TotalValue` | 35 held-out test receipts | **0.994** | 0.686 |
+| YOLOv11, 7 classes (earlier) | the four above, plus `Date`, `InvoiceNumber`, `MerchantName` | 35 held-out validation receipts | 0.913 | 0.566 |
+
+- The two rows are not directly comparable: they cover different fields and
+  different data splits. The older thesis files in `academic/thesis/` report the
+  7-class result.
+- The 4-class result comes from the thesis benchmark (558 training receipts,
+  1280x1280 input), using the Khmer Thermal Receipts dataset from Roboflow
+  Universe.
+- These scores measure layout detection only, not OCR or end-to-end extraction.
 
 ## API Endpoints
 
